@@ -10,7 +10,9 @@ Spring Boot 3 API for the existing Vue frontend. The API uses MySQL 8 and applie
    CREATE DATABASE meiduo_cake_shop CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
    ```
 
-2. Configure the connection and first administrator in the shell before starting the app. Do not commit real credentials.
+2. Generate a Base64-encoded 32-byte pickup-code key once and store it securely. Keep and reuse the same value on every restart. Generate it with `[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))`.
+
+3. Configure the connection and first administrator in the shell before starting the app. Do not commit real credentials.
 
    ```powershell
    $env:DB_URL = 'jdbc:mysql://localhost:3306/meiduo_cake_shop?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai'
@@ -18,18 +20,18 @@ Spring Boot 3 API for the existing Vue frontend. The API uses MySQL 8 and applie
    $env:DB_PASSWORD = 'your-local-password'
    $env:INITIAL_ADMIN_PHONE = '13800000001'
    $env:INITIAL_ADMIN_PASSWORD = 'choose-a-password-at-least-12-characters'
-   $env:PICKUP_CODE_KEY = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+   $env:PICKUP_CODE_KEY = 'the-same-saved-base64-key-each-time'
    ```
 
-3. Start the API from this directory:
+4. Start the API from this directory:
 
    ```powershell
-   ..\..\my.app\apache-maven-3.9.9\bin\mvn.cmd spring-boot:run
+   D:\my.app\apache-maven-3.9.9\bin\mvn.cmd spring-boot:run
    ```
 
    Or use `mvn spring-boot:run` when Maven is on `PATH`.
 
-The first startup applies `src/main/resources/db/migration/V1__create_core_schema.sql`. It creates the 16 core business tables and initial cake categories. The admin account is created only when both `INITIAL_ADMIN_PHONE` and `INITIAL_ADMIN_PASSWORD` are set, and only if that phone is not already registered.
+On first startup Flyway applies the numbered SQL migrations. They create the core business tables, add staff handover records, seed the 18 cakes and their current frontend image paths and 6/8-inch prices, then add three sample pickup slots for the current date. The admin account is created only when both `INITIAL_ADMIN_PHONE` and `INITIAL_ADMIN_PASSWORD` are set, and only if that phone is not already registered.
 
 ## Current endpoints
 
@@ -44,6 +46,8 @@ The first startup applies `src/main/resources/db/migration/V1__create_core_schem
 - `/api/admin/categories` — administrator category management
 - `/api/admin/cakes` — administrator cake management, status and size/option prices
 - `POST /api/admin/cakes/{id}/images` — upload a JPG, PNG, or WebP product image (maximum 10 MB)
+- `/api/admin/accounts`, `/api/admin/notices`, `/api/admin/orders`, `/api/admin/reports`, `/api/admin/logs` — administration pages
+- `/api/staff/summary`, `/api/staff/handovers` — staff dashboard and shift handovers
 
 Authentication uses the HTTP session cookie. The frontend should call the API through the Vite `/api` proxy and keep requests same-origin.
 
