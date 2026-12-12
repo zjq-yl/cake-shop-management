@@ -22,8 +22,17 @@ public class SecurityConfig {
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
+                .exceptionHandling(errors -> errors
+                        .authenticationEntryPoint((request, response, error) -> {
+                            response.setStatus(401); response.setContentType("application/json;charset=UTF-8");
+                            response.getWriter().write("{\"code\":\"UNAUTHENTICATED\",\"message\":\"请先登录\",\"data\":null}");
+                        })
+                        .accessDeniedHandler((request, response, error) -> {
+                            response.setStatus(403); response.setContentType("application/json;charset=UTF-8");
+                            response.getWriter().write("{\"code\":\"FORBIDDEN\",\"message\":\"没有操作权限\",\"data\":null}");
+                        }))
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers("/api/health", "/actuator/health", "/api/auth/**").permitAll()
+                        .requestMatchers("/api/health", "/actuator/health", "/api/auth/login", "/api/auth/register", "/api/auth/logout").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/cakes", "/api/cakes/**", "/api/categories", "/api/notices", "/api/notices/**", "/api/slots").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/staff/**").hasAnyRole("STAFF", "ADMIN")

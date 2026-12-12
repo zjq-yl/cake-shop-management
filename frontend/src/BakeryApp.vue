@@ -4,6 +4,8 @@ import {ElMessage,ElMessageBox} from 'element-plus'
 import * as echarts from 'echarts'
 import Icon from './BakeryIcon.vue'
 import ProductEditor from './ProductEditor.vue'
+import AuthDialog from './AuthDialog.vue'
+import {currentUser, currentRole, authVisible, restoreSession, requireLogin, signOut} from './auth'
 import {seed,today,productSeed} from './meiduo-data'
 import {editableVariants,availableVariants,startingPrice} from './product-options'
 import {storeImage,readImages} from './local-images'
@@ -27,13 +29,13 @@ if(!db.value.catalogUpdates?.includes('fruit-summer-20261212')){
   localStorage.setItem('meiduo-rebuild-v1',JSON.stringify(db.value))
 }
 watch(db,v=>localStorage.setItem('meiduo-rebuild-v1',JSON.stringify(v)),{deep:true})
-const role=ref('管理员'),page=ref('overview'),query=ref(''),category=ref('全部'),dateFilter=ref(''),statusFilter=ref('全部'),selected=ref(null),editing=ref(null),editType=ref(''),booking=ref(null),pickupId=ref(''),codes=ref(['','','','','','']),handoverNote=ref(''),checks=ref([]),chartEl=ref(null),newCategory=ref('')
+const role=currentRole,page=ref('home'),query=ref(''),category=ref('全部'),dateFilter=ref(''),statusFilter=ref('全部'),selected=ref(null),editing=ref(null),editType=ref(''),booking=ref(null),pickupId=ref(''),codes=ref(['','','','','','']),handoverNote=ref(''),checks=ref([]),chartEl=ref(null),newCategory=ref('')
 const adminMenu=[['overview','经营概览','home'],['products','商品管理','cake'],['slots','预约时段','calendar'],['orders','订单管理','orders'],['accounts','账号管理','user'],['notices','公告管理','notice'],['sales','销售统计','chart'],['logs','操作日志','log']]
 const staffMenu=[['workbench','工作台','home'],['pending','待接单','orders'],['board','制作看板','chef'],['ready','待取货','bag'],['pickup','取货核销','scan'],['history','历史订单','log'],['handover','交班清单','check']]
 const customerMenu=[['home','首页'],['shop','蛋糕选购'],['mine','我的订单'],['announcements','门店公告'],['profile','个人中心']]
 const menu=computed(()=>role.value==='管理员'?adminMenu:role.value==='店员'?staffMenu:customerMenu)
 watch(role,v=>{page.value=v==='管理员'?'overview':v==='店员'?'workbench':'home';query.value='';dateFilter.value='';statusFilter.value='全部'})
-function go(key){page.value=key;query.value='';dateFilter.value='';statusFilter.value='全部'}
+function go(key){if(['mine','profile'].includes(key)&&!requireLogin())return;page.value=key;query.value='';dateFilter.value='';statusFilter.value='全部'}
 const uploadedImages=ref({}),uploadFile=ref(null),uploadPreview=ref(''),uploadError=ref(''),saving=ref(false),imageLoading=ref(false)
 const img=p=>p.image?.startsWith('upload:')?(uploadedImages.value[p.image]||''):'/images/'+p.image+(/\.(png|jpe?g|webp)$/i.test(p.image)?'':'.png')
 readImages().then(entries=>{for(const [key,file] of entries)uploadedImages.value[key]=URL.createObjectURL(file)}).catch(()=>ElMessage.warning('无法读取本地上传的图片，请检查浏览器存储权限'))
@@ -89,7 +91,7 @@ async function saveEdit(){
 async function remove(type,item){try{await ElMessageBox.confirm('确定删除这条记录吗？','删除确认',{type:'warning'});if(type==='products'&&db.value.orders.some(o=>o.productId===item.id))return ElMessage.warning('该商品已有订单，请使用下架功能');if(type==='slots'&&used(item))return ElMessage.warning('该时段已有预约，请关闭预约');db.value[type]=db.value[type].filter(x=>x.id!==item.id);log('删除',item.name||item.title||item.time)}catch{}}
 function toggle(type,item,key){item[key]=!item[key];log('状态调整',(item.name||item.title||item.time)+'：'+(item[key]?'启用':'停用'))}
 function addCategory(){const n=newCategory.value.trim();if(!n||db.value.categories.includes(n))return ElMessage.warning('请输入不重复的分类名称');db.value.categories.push(n);newCategory.value='';log('新增分类',n)}
-function startBooking(p){const variants=availableVariants(p);if(!variants.length)return ElMessage.warning('该商品暂无可预约尺寸');booking.value={productId:p.id,name:p.name,image:p.image,price:variants[0].price,size:variants[0].size,customer:db.value.customer.name,phone:db.value.customer.phone,date:today(),slotId:null,note:''}}
+function startBooking(p){if(!requireLogin())return;const variants=availableVariants(p);if(!variants.length)return ElMessage.warning('该商品暂无可预约尺寸');booking.value={productId:p.id,name:p.name,image:p.image,price:variants[0].price,size:variants[0].size,customer:db.value.customer.name,phone:db.value.customer.phone,date:today(),slotId:null,note:''}}
 const bookingVariants=computed(()=>{const p=db.value.products.find(p=>p.id===booking.value?.productId);return p?availableVariants(p):[]})
 const bookingTotal=computed(()=>Number(bookingVariants.value.find(v=>v.size===booking.value?.size)?.price||0))
 const availableSlots=computed(()=>db.value.slots.filter(s=>s.date===booking.value?.date&&s.open))
@@ -102,12 +104,12 @@ function handover(){if(checks.value.length!==3)return ElMessage.warning('请先�
 function exportCsv(){const data=[['订单号','蛋糕','日期','金额','状态'],...rows.value.map(o=>[o.id,o.name,o.date,o.price,o.status])].map(r=>r.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n');const url=URL.createObjectURL(new Blob(['\ufeff'+data],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='莓朵销售订单.csv';a.click();URL.revokeObjectURL(url);log('导出报表','销售订单 CSV')}
 const salesTotal=computed(()=>rows.value.filter(o=>o.status==='已交付').reduce((n,o)=>n+o.price,0))
 let chart;async function draw(){await nextTick();if(!chartEl.value){chart?.dispose();chart=null;return}if(chart&&chart.getDom()!==chartEl.value){chart.dispose();chart=null}chart ||= echarts.init(chartEl.value);const days=Array.from({length:7},(_,i)=>{const d=new Date();d.setDate(d.getDate()-6+i);return d.toLocaleDateString('en-CA')});chart.setOption({grid:{left:62,right:28,top:35,bottom:40},tooltip:{trigger:'axis',valueFormatter:v=>'¥'+v},xAxis:{type:'category',data:days.map(d=>d.slice(5)),axisLine:{lineStyle:{color:'#e5cbd1'}},axisLabel:{color:'#633c34'}},yAxis:{type:'value',axisLabel:{formatter:'¥{value}',color:'#79554c'},splitLine:{lineStyle:{type:'dashed',color:'#f0dce2'}}},series:[{type:'line',smooth:true,symbolSize:8,lineStyle:{color:'#dc7992',width:3},itemStyle:{color:'#fff',borderColor:'#d66a85',borderWidth:2},areaStyle:{color:'#f4c7d2',opacity:.45},data:days.map(d=>db.value.orders.filter(o=>o.date===d&&o.status==='已交付').reduce((n,o)=>n+o.price,0))}]});chart.resize()}
-watch([page,db],draw,{deep:true,flush:'post'});onMounted(()=>{draw();window.addEventListener('resize',draw)});onBeforeUnmount(()=>{chart?.dispose();window.removeEventListener('resize',draw)})
+watch([page,db],draw,{deep:true,flush:'post'});onMounted(()=>{restoreSession().catch(e=>ElMessage.error(e.message));draw();window.addEventListener('resize',draw)});onBeforeUnmount(()=>{chart?.dispose();window.removeEventListener('resize',draw)})
 </script>
 
 <template><div class="bakery" :class="{customer:role==='顾客'}">
 <aside v-if="role!=='顾客'" class="sidebar"><a class="logo" @click="go(menu[0][0])"><div class="logo-art">୨୧<span>🍓</span></div><b>莓 朵</b><small>— M E I D U O —</small></a><nav><button v-for="[key,label,icon] in menu" :key="key" :class="{active:page===key}" @click="go(key)"><Icon :name="icon"/>{{label}}</button></nav><div class="botanical" aria-hidden="true">❀<span>❀</span><small>🍓</small></div></aside>
-<div class="workspace"><header class="topbar"><template v-if="role==='顾客'"><a class="logo horizontal" @click="go('home')"><span>🍓</span><div><b>莓 朵</b><small>M E I D U O</small></div></a><nav><button v-for="[key,label] in customerMenu" :key="key" :class="{active:page===key}" @click="go(key)">{{label}}</button></nav></template><h1 v-else class="bow-title">{{menu.find(m=>m[0]===page)?.[1]==='工作台'?'今日工作台':menu.find(m=>m[0]===page)?.[1]}}</h1><div class="identity"><span class="avatar"><Icon name="user"/></span><el-select v-model="role" aria-label="切换身份" style="width:120px"><el-option label="管理员" value="管理员"/><el-option label="店员 小夏" value="店员"/><el-option label="顾客" value="顾客"/></el-select></div></header>
+<div class="workspace"><header class="topbar"><template v-if="role==='顾客'"><a class="logo horizontal" @click="go('home')"><span>🍓</span><div><b>莓 朵</b><small>M E I D U O</small></div></a><nav><button v-for="[key,label] in customerMenu" :key="key" :class="{active:page===key}" @click="go(key)">{{label}}</button></nav></template><h1 v-else class="bow-title">{{menu.find(m=>m[0]===page)?.[1]==='工作台'?'今日工作台':menu.find(m=>m[0]===page)?.[1]}}</h1><div class="identity"><span class="avatar"><Icon name="user"/></span><template v-if="currentUser"><span>{{currentUser.nickname}} · {{role}}</span><button @click="signOut().catch(e=>ElMessage.error(e.message))">退出登录</button></template><button v-else @click="authVisible=true">登录 / 注册</button></div></header>
 <main>
 <template v-if="['overview','workbench'].includes(page)"><div class="stats"><section v-for="[title,value,icon] in (role==='管理员'?[['今日订单',dayOrders.length,'gift'],['今日销售额','¥'+revenue.toLocaleString(),'cake'],['待接单',count('待接单'),'chef'],['逾期未取',overdue.length,'bag']]:[['待接单',count('待接单'),'whisk'],['制作中',count('制作中'),'chef'],['待取货',count('待取货'),'cake'],['已交付',count('已交付'),'gift']])" :key="title" class="stat panel"><span>{{title}}</span><strong>{{value}}<small v-if="role==='店员'"> 单</small></strong><Icon :name="icon"/></section></div>
 <template v-if="page==='overview'"><div class="overview-grid"><section class="panel"><h2><Icon name="chart"/>近七天销售趋势</h2><div ref="chartEl" class="chart"></div></section><section class="promo panel"><img src="/images/white-bakery-hero.png" alt="莓朵草莓蛋糕宣传图"><div>莓 朵 甜 品<small>— ୨୧ —</small></div></section></div><section class="panel"><h2><Icon name="calendar"/>今日预约时段</h2><div class="table-scroll"><table><thead><tr><th>时段</th><th>容量</th><th>已预约</th><th>剩余</th><th>预约进度</th><th>状态</th></tr></thead><tbody><tr v-for="s in db.slots.filter(s=>s.date===today())" :key="s.id"><td>{{s.time}}</td><td>{{s.capacity}}</td><td>{{used(s)}}</td><td>{{Math.max(0,s.capacity-used(s))}}</td><td><div class="progress"><i :style="{width:Math.min(100,used(s)/s.capacity*100)+'%'}"></i></div><small>{{Math.round(used(s)/s.capacity*100)}}%</small></td><td><span class="pill">{{!s.open?'已关闭':used(s)>=s.capacity?'已约满':'预约中'}}</span></td></tr></tbody></table></div><el-empty v-if="!db.slots.some(s=>s.date===today())" description="今日暂无预约时段"/></section></template>
@@ -137,4 +139,4 @@ watch([page,db],draw,{deep:true,flush:'post'});onMounted(()=>{draw();window.addE
   </template>
   <template #footer><div v-if="booking" class="booking-footer"><div><small>预约合计</small><strong>¥{{bookingTotal}}</strong></div><button class="primary" :disabled="!bookingTotal" @click="submitBooking">确认预约 <span>→</span></button></div></template>
 </el-dialog>
-</div></template>
+<AuthDialog/></div></template>

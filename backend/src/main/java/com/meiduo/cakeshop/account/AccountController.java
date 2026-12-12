@@ -111,6 +111,7 @@ public class AccountController {
         context.setAuthentication(authentication);
         SecurityContextHolder.setContext(context);
         request.getSession(true);
+        request.changeSessionId();
         securityContextRepository.saveContext(context, request, response);
         return ApiResponse.success(view((AppUserPrincipal) authentication.getPrincipal()));
     }
