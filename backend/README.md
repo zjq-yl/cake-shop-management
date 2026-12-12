@@ -18,6 +18,7 @@ Spring Boot 3 API for the existing Vue frontend. The API uses MySQL 8 and applie
    $env:DB_PASSWORD = 'your-local-password'
    $env:INITIAL_ADMIN_PHONE = '13800000001'
    $env:INITIAL_ADMIN_PASSWORD = 'choose-a-password-at-least-12-characters'
+   $env:PICKUP_CODE_KEY = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
    ```
 
 3. Start the API from this directory:
@@ -47,3 +48,10 @@ The first startup applies `src/main/resources/db/migration/V1__create_core_schem
 Authentication uses the HTTP session cookie. The frontend should call the API through the Vite `/api` proxy and keep requests same-origin.
 
 Product images are written to `UPLOAD_DIRECTORY` (default `backend/uploads/`) and exposed under `/uploads/`. This directory is runtime data and is ignored by Git. A cake must have an image and at least one enabled, priced size before it can be published; individual sizes can be disabled when a cake is only sold in one size.
+
+`PICKUP_CODE_KEY` must be a private, stable Base64-encoded 32-byte key. Keep it outside Git and back it up securely; changing it prevents the server from decrypting pickup codes already issued to customers.
+
+- `GET /api/slots?date=YYYY-MM-DD` — public slot availability
+- `/api/admin/slots` — administrator slot and booking-day management
+- `POST /api/orders`, `GET /api/orders`, `GET /api/orders/{id}`, `POST /api/orders/{id}/cancel` — customer reservations
+- `GET /api/staff/orders`, `POST /api/staff/orders/{id}/accept`, `POST /api/staff/orders/{id}/ready`, `POST /api/staff/pickup/confirm` — staff production and pickup workflow

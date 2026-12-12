@@ -30,6 +30,7 @@ management:
 
 app:
   upload-directory: ${UPLOAD_DIRECTORY:./uploads}
+  pickup-code-key: ${PICKUP_CODE_KEY:}
   bootstrap:
     admin-phone: ${INITIAL_ADMIN_PHONE:}
     admin-password: ${INITIAL_ADMIN_PASSWORD:}
