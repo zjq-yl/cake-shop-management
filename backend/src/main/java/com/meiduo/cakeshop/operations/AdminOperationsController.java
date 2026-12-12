@@ -50,7 +50,7 @@ public class AdminOperationsController {
     @GetMapping("/notices")
     public ApiResponse<?> publicNotices() {
         return ApiResponse.success(jdbc.query("""
-                SELECT id, title, content, start_at, end_at, pinned, updated_at
+                SELECT id, title, content, start_at, end_at, pinned, published, updated_at
                 FROM notice WHERE published = 1 AND start_at <= CURRENT_TIMESTAMP AND end_at > CURRENT_TIMESTAMP
                 ORDER BY pinned DESC, start_at DESC, id DESC
                 """, this::noticeRow));
@@ -59,7 +59,7 @@ public class AdminOperationsController {
     @GetMapping("/notices/{id}")
     public ApiResponse<?> publicNotice(@PathVariable long id) {
         var item = jdbc.query("""
-                SELECT id, title, content, start_at, end_at, pinned, updated_at FROM notice
+                SELECT id, title, content, start_at, end_at, pinned, published, updated_at FROM notice
                 WHERE id = ? AND published = 1 AND start_at <= CURRENT_TIMESTAMP AND end_at > CURRENT_TIMESTAMP
                 """, this::noticeRow, id).stream().findFirst().orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Notice not found"));
         return ApiResponse.success(item);

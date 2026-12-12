@@ -1,0 +1,124 @@
+import {ref, computed, watch, nextTick, onMounted, onBeforeUnmount} from 'vue'
+import {ElMessage, ElMessageBox} from 'element-plus'
+import * as echarts from 'echarts'
+import {api, allPages} from './api'
+import {currentUser, currentRole, restoreSession, requireLogin, roleNames, signOut} from './auth'
+import {editableVariants, availableVariants, startingPrice} from './product-options'
+
+export const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
+const statuses={PENDING_PAY:'待支付',PENDING_ACCEPT:'待接单',IN_PROGRESS:'制作中',READY_FOR_PICKUP:'待取货',COMPLETED:'已交付',CANCELLED:'已取消'}
+const timeText=v=>(v||'').slice(0,5)
+const asProduct=p=>({...p,price:Number(p.price||0),variants:p.variants.map(v=>({...v,size:v.name,price:Number(v.price)}))})
+const asOrder=o=>({...o,pk:Number(o.id),id:o.orderNo,name:o.cakeName,productId:o.cakeId,price:Number(o.price),status:statuses[o.status]||o.status,statusCode:o.status,time:timeText(o.startTime),size:o.options?.find(v=>v.kind==='SIZE')?.name||'',code:o.pickupCode,created:new Date(o.createdAt).getTime()})
+const asSlot=s=>({...s,open:s.enabled&&s.dayEnabled,time:`${timeText(s.startTime)} – ${timeText(s.endTime)}`})
+const asNotice=n=>({...n,body:n.content,date:n.startAt?.slice(0,10)})
+const empty=()=>({products:[],categories:[],categoryRows:[],orders:[],slots:[],accounts:[],notices:[],logs:[],handover:[],customer:{name:'',phone:''}})
+
+export function useBakery(){
+  const db=ref(empty()),role=currentRole,page=ref('home'),query=ref(''),category=ref('全部'),dateFilter=ref(''),statusFilter=ref('全部')
+  const selected=ref(null),editing=ref(null),editType=ref(''),booking=ref(null),pickupId=ref(''),codes=ref(['','','','','','']),handoverNote=ref(''),checks=ref([]),chartEl=ref(null),newCategory=ref('')
+  const uploadFile=ref(null),uploadPreview=ref(''),uploadError=ref(''),saving=ref(false),imageLoading=ref(false),loading=ref(false),loadError=ref(''),actionBusy=ref(false),summary=ref({}),salesDays=ref([]),passwordForm=ref({currentPassword:'',newPassword:''})
+  const adminMenu=[['overview','经营概览','home'],['products','商品管理','cake'],['slots','预约时段','calendar'],['orders','订单管理','orders'],['accounts','账号管理','user'],['notices','公告管理','notice'],['sales','销售统计','chart'],['logs','操作日志','log']]
+  const staffMenu=[['workbench','工作台','home'],['pending','待接单','orders'],['board','制作看板','chef'],['ready','待取货','bag'],['pickup','取货核销','scan'],['history','历史订单','log'],['handover','交班清单','check']]
+  const customerMenu=[['home','首页'],['shop','蛋糕选购'],['mine','我的订单'],['announcements','门店公告'],['profile','个人中心']]
+  const menu=computed(()=>role.value==='管理员'?adminMenu:role.value==='店员'?staffMenu:customerMenu)
+  let generation=0,chart,refreshTimer
+  function go(key){if(['mine','profile'].includes(key)&&!requireLogin())return;page.value=key;query.value='';dateFilter.value='';statusFilter.value='全部'}
+  const img=p=>p?.image||''
+  const used=s=>Number(s.usedCount||0)
+  const rows=computed(()=>db.value.orders.filter(o=>(!dateFilter.value||o.date===dateFilter.value)&&(statusFilter.value==='全部'||o.status===statusFilter.value)&&(!query.value||(o.id+o.name+o.customer+o.phone).includes(query.value))))
+  const dayOrders=computed(()=>db.value.orders.filter(o=>o.date===today()))
+  const count=s=>dayOrders.value.filter(o=>o.status===s).length
+  const revenue=computed(()=>Number(summary.value.salesAmount||0))
+  const overdue=computed(()=>db.value.orders.filter(o=>o.status==='待取货'&&new Date(o.date+'T'+o.time)<new Date()))
+  const upcoming=computed(()=>dayOrders.value.filter(o=>['待接单','制作中','待取货'].includes(o.status)).sort((a,b)=>a.time.localeCompare(b.time)))
+  const orderRows=computed(()=>rows.value.filter(o=>page.value==='pending'?o.status==='待接单':page.value==='ready'?o.status==='待取货':page.value==='history'?['已交付','已取消'].includes(o.status):true))
+  const products=computed(()=>db.value.products.filter(p=>(role.value==='管理员'||p.active)&&(category.value==='全部'||p.category===category.value)&&(p.name+' '+(p.tags||[]).join(' ')).includes(query.value)))
+  const salesTotal=computed(()=>rows.value.filter(o=>o.status==='已交付').reduce((n,o)=>n+o.price,0))
+
+  async function reload(){
+    const epoch=++generation,admin=role.value==='管理员',staff=role.value==='店员',user=currentUser.value
+    loading.value=true;loadError.value=''
+    const firstDay=new Date();firstDay.setDate(firstDay.getDate()-6)
+    const from=`${firstDay.getFullYear()}-${String(firstDay.getMonth()+1).padStart(2,'0')}-${String(firstDay.getDate()).padStart(2,'0')}`
+    try{
+      const [cakes,categories,orders,slots,accounts,notices,logs,handovers,stats,sales]=await Promise.all([
+        allPages(admin?'/admin/cakes':'/cakes'),api(admin?'/admin/categories':'/categories'),
+        user?api(admin?'/admin/workspace/orders':staff?'/staff/orders':'/orders'):[],
+        api(admin?'/admin/slots':`/slots?date=${booking.value?.date||today()}`),
+        admin?allPages('/admin/accounts'):[],api(admin?'/admin/notices':'/notices'),
+        admin?allPages('/admin/logs'):[],staff?api('/staff/handovers'):[],
+        admin?api('/admin/reports/summary'):{},admin?api(`/admin/reports/sales?from=${from}&to=${today()}`):[]
+      ])
+      if(epoch!==generation)return
+      db.value={products:cakes.map(asProduct),categoryRows:categories,categories:categories.filter(c=>c.enabled).map(c=>c.name),orders:orders.map(asOrder),slots:slots.map(asSlot),
+        accounts:accounts.map(a=>({...a,name:a.nickname,active:a.enabled,role:roleNames[a.role]})),notices:notices.map(asNotice),
+        logs:logs.map(l=>({...l,time:l.createdAt?.replace('T',' '),detail:`${l.module} / ${l.targetId||''} ${l.reason||''}`})),
+        handover:handovers.map(h=>({...h,name:h.staff,time:h.createdAt?.replace('T',' ')})),customer:{name:user?.pickupName||user?.nickname||'',phone:user?.pickupPhone||user?.phone||''}}
+      summary.value=stats;salesDays.value=sales
+      if(selected.value){const updated=db.value.orders.find(o=>o.pk===selected.value.pk);if(updated)selected.value=updated}
+    }catch(e){if(epoch===generation){loadError.value=e.message;throw e}}finally{if(epoch===generation)loading.value=false}
+  }
+  async function perform(operation){if(actionBusy.value)return;actionBusy.value=true;try{await operation();await reload()}catch(e){if(e!=='cancel'&&e!=='close')ElMessage.error(e.message||'操作失败，请重试')}finally{actionBusy.value=false}}
+  watch(()=>currentUser.value?.id,()=>{generation++;db.value=empty();selected.value=null;editing.value=null;booking.value=null;page.value=role.value==='管理员'?'overview':role.value==='店员'?'workbench':'home';query.value='';category.value='全部';reload().catch(()=>{})})
+  function clearUpload(){if(uploadPreview.value)URL.revokeObjectURL(uploadPreview.value);uploadFile.value=null;uploadPreview.value='';uploadError.value=''}
+  async function selectImage(event){const file=event.target.files?.[0];event.target.value='';if(!file)return;const draft=editing.value;clearUpload();if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10*1024*1024){uploadError.value='请选择不超过10 MB的 JPG、PNG 或 WebP 图片';return}imageLoading.value=true;const url=URL.createObjectURL(file);try{const photo=new Image();photo.src=url;await photo.decode();if(editing.value!==draft){URL.revokeObjectURL(url);return}uploadFile.value=file;uploadPreview.value=url}catch{URL.revokeObjectURL(url);uploadError.value='无法读取这张图片'}finally{imageLoading.value=false}}
+  watch(editing,value=>{if(!value)clearUpload()})
+  function openEdit(type,item){clearUpload();editType.value=type;editing.value=item?JSON.parse(JSON.stringify(item)):type==='products'?{name:'',category:db.value.categories[0],price:168,image:'',description:'',active:true}:type==='slots'?{date:dateFilter.value||today(),time:'17:00 – 18:00',capacity:20,open:true}:type==='accounts'?{name:'',phone:'',role:'店员',active:true}:{title:'',body:'',published:false,pinned:false,startAt:today()+'T00:00',endAt:(Number(today().slice(0,4))+1)+today().slice(4)+'T23:59'};if(type==='products')editing.value.variants=editableVariants(editing.value)}
+  const slotBody=x=>({date:x.date,startTime:x.time.split(/[–—-]/)[0]?.trim(),endTime:x.time.split(/[–—-]/)[1]?.trim(),capacity:x.capacity,enabled:x.open})
+  const noticeBody=x=>({title:x.title,content:x.body,published:x.published,pinned:!!x.pinned,startAt:x.startAt,endAt:x.endAt})
+  async function saveEdit(){
+    if(saving.value||imageLoading.value)return
+    const x=editing.value,t=editType.value;if(!x)return
+    saving.value=true
+    try{
+      if(t==='products'){
+        const enabled=x.variants.filter(v=>v.enabled)
+        if(!x.name.trim()||!enabled.length||enabled.some(v=>!Number.isFinite(Number(v.price))||Number(v.price)<=0)||(!x.image&&!uploadFile.value))throw new Error('请填写商品名称、图片和至少一个有效的尺寸价格')
+        const cat=db.value.categoryRows.find(c=>c.name===x.category);if(!cat)throw new Error('请选择分类')
+        const body={name:x.name,categoryId:cat.id,description:x.description,tags:(x.tags||[]).join(','),sortNo:x.sortNo||0,active:false}
+        const saved=await api('/admin/cakes'+(x.id?'/'+x.id:''),{method:x.id?'PUT':'POST',body});x.id=saved.id
+        await api(`/admin/cakes/${x.id}/options`,{method:'PUT',body:{options:[...x.variants.map((v,i)=>({kind:'SIZE',name:v.size,price:Number(v.price)||0,enabled:v.enabled,sortNo:i})),...(x.options||[]).filter(v=>v.kind!=='SIZE')]}})
+        if(uploadFile.value){const data=new FormData();data.append('file',uploadFile.value);const uploaded=await api(`/admin/cakes/${x.id}/images`,{method:'POST',body:data});x.image=uploaded.url;clearUpload()}
+        await api(`/admin/cakes/${x.id}/cover`,{method:'PUT',body:{url:x.image}})
+        await api(`/admin/cakes/${x.id}/status`,{method:'PATCH',body:{enabled:x.active}})
+      }else if(t==='slots')await api('/admin/slots'+(x.id?'/'+x.id:''),{method:x.id?'PUT':'POST',body:slotBody(x)})
+      else if(t==='notices')await api('/admin/notices'+(x.id?'/'+x.id:''),{method:x.id?'PUT':'POST',body:noticeBody(x)})
+      else if(t==='accounts'){
+        const result=await api('/admin/accounts'+(x.id?'/'+x.id:''),{method:x.id?'PUT':'POST',body:{nickname:x.name,phone:x.phone,enabled:x.active}})
+        if(result.temporaryPassword)await ElMessageBox.alert(`账号：${x.phone}\n初始密码：${result.temporaryPassword}\n请记录并交给该店员，登录后可修改密码。`,'店员账号已创建',{confirmButtonText:'已记录'})
+      }
+      editing.value=null;await reload();ElMessage.success('已保存')
+    }catch(e){ElMessage.error(e.message||'保存失败')}finally{saving.value=false}
+  }
+  const remove=(type,item)=>perform(async()=>{await ElMessageBox.confirm('确定删除这条记录吗？','删除确认',{type:'warning'});await api(`/admin/${type==='products'?'cakes':type}/${item.id}`,{method:'DELETE'});ElMessage.success('已删除')})
+  const toggle=(type,item,key)=>perform(async()=>{
+    if(type==='products')await api(`/admin/cakes/${item.id}/status`,{method:'PATCH',body:{enabled:!item.active}})
+    else if(type==='slots')await api(`/admin/slots/${item.id}`,{method:'PUT',body:slotBody({...item,open:!item.open})})
+    else if(type==='accounts'){const {value}=await ElMessageBox.prompt('请输入启停原因','账号状态',{inputValidator:v=>!!v?.trim()||'请填写原因'});await api(`/admin/accounts/${item.id}/status`,{method:'PATCH',body:{enabled:!item.active,reason:value}})}
+    else if(type==='notices')await api(`/admin/notices/${item.id}`,{method:'PUT',body:noticeBody({...item,published:!item.published})})
+    ElMessage.success('状态已更新')
+  })
+  const addCategory=()=>perform(async()=>{const name=newCategory.value.trim();if(!name)throw new Error('请输入分类名称');await api('/admin/categories',{method:'POST',body:{name,sortNo:db.value.categories.length,enabled:true}});newCategory.value=''})
+  async function startBooking(p){if(!requireLogin())return;if(currentUser.value.role!=='CUSTOMER'){ElMessage.warning('请使用顾客账号预约');return}const variants=availableVariants(p);if(!variants.length)return;booking.value={productId:p.id,name:p.name,image:p.image,size:variants[0].size,customer:db.value.customer.name,phone:db.value.customer.phone,date:today(),slotId:null,note:'',greeting:'',requestNo:crypto.randomUUID()};await loadSlots()}
+  const bookingVariants=computed(()=>db.value.products.find(p=>p.id===booking.value?.productId)?.variants.filter(v=>v.enabled)||[])
+  const bookingTotal=computed(()=>Number(bookingVariants.value.find(v=>v.size===booking.value?.size)?.price||0))
+  const availableSlots=computed(()=>db.value.slots.filter(s=>s.date===booking.value?.date&&s.open&&new Date(s.date+'T'+s.startTime)>new Date()))
+  async function loadSlots(){const date=booking.value?.date;if(!date)return;try{const slots=await api('/slots?date='+date);if(booking.value?.date===date)db.value.slots=slots.map(asSlot)}catch(e){ElMessage.error(e.message)}}
+  watch(()=>booking.value?.date,()=>{if(booking.value){booking.value.slotId=null;loadSlots()}})
+  const submitBooking=()=>perform(async()=>{const b=booking.value;if(!b)return;const size=bookingVariants.value.find(v=>v.size===b.size);if(!size||!b.slotId)throw new Error('请选择尺寸和预约时段');await api('/orders',{method:'POST',body:{requestNo:b.requestNo,cakeId:b.productId,slotId:b.slotId,sizeOptionId:size.id,contact:b.customer,phone:b.phone,greeting:b.greeting,note:b.note}});booking.value=null;page.value='mine';ElMessage.success('预约已提交')})
+  const transition=(o,status)=>perform(async()=>{if(status==='已取消'){const {value}=await ElMessageBox.prompt('请填写取消原因','取消预约',{inputValidator:v=>!!v?.trim()||'请填写原因'});await api(`/orders/${o.pk}/cancel`,{method:'POST',body:{reason:value}})}else{await ElMessageBox.confirm(status==='制作中'?'确认接单并开始制作？顾客将无法自助取消。':'确认蛋糕已制作完成？','确认操作');await api(`/staff/orders/${o.pk}/${status==='制作中'?'accept':'ready'}`,{method:'POST'})}ElMessage.success('订单状态已更新')})
+  function codeInput(i,e){codes.value[i]=e.target.value.replace(/\D/g,'').slice(-1);if(codes.value[i]&&i<5)e.target.nextElementSibling?.focus()}
+  function pasteCode(e){e.preventDefault();const value=e.clipboardData.getData('text').replace(/\D/g,'').slice(0,6);codes.value=Array.from({length:6},(_,i)=>value[i]||'')}
+  function pickup(o){pickupId.value=o.id;codes.value=['','','','','',''];page.value='pickup'}
+  const verify=()=>perform(async()=>{if(codes.value.join('').length!==6)throw new Error('请输入六位取货码');await api('/staff/pickup/confirm',{method:'POST',body:{orderNo:pickupId.value.trim(),code:codes.value.join('')}});pickupId.value='';codes.value=['','','','','',''];ElMessage.success('取货核销成功')})
+  const handover=()=>perform(async()=>{if(checks.value.length!==3)throw new Error('请完成三项交班检查');await api('/staff/handovers',{method:'POST',body:{note:handoverNote.value,checks:checks.value}});checks.value=[];handoverNote.value='';ElMessage.success('交班记录已保存')})
+  const saveProfile=()=>perform(async()=>{const profile=db.value.customer;currentUser.value=await api('/me',{method:'PATCH',body:{nickname:profile.name,pickupName:profile.name,pickupPhone:profile.phone}});ElMessage.success('资料已保存')})
+  const changePassword=()=>perform(async()=>{await api('/auth/password',{method:'POST',body:passwordForm.value});passwordForm.value={currentPassword:'',newPassword:''};currentUser.value=null;ElMessage.success('密码已修改，请重新登录')})
+  function exportCsv(){const data=[['订单号','蛋糕','日期','金额','状态'],...rows.value.map(o=>[o.id,o.name,o.date,o.price,o.status])].map(r=>r.map(v=>'"'+String(v).replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"').join(',')).join('\r\n');const url=URL.createObjectURL(new Blob(['\ufeff'+data],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='莓朵销售订单.csv';a.click();URL.revokeObjectURL(url)}
+  async function draw(){await nextTick();if(!chartEl.value){chart?.dispose();chart=null;return}if(chart&&chart.getDom()!==chartEl.value){chart.dispose();chart=null}chart ||= echarts.init(chartEl.value);const days=Array.from({length:7},(_,i)=>{const d=new Date();d.setDate(d.getDate()-6+i);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`});chart.setOption({grid:{left:62,right:28,top:35,bottom:40},tooltip:{trigger:'axis'},xAxis:{type:'category',data:days.map(d=>d.slice(5))},yAxis:{type:'value',axisLabel:{formatter:'¥{value}'}},series:[{type:'line',smooth:true,data:days.map(d=>Number(salesDays.value.find(s=>s.date===d)?.salesAmount||0)),lineStyle:{color:'#dc7992'},areaStyle:{color:'#f4c7d2',opacity:.45}}]});chart.resize()}
+  watch([page,salesDays],draw,{flush:'post'})
+  onMounted(async()=>{try{await restoreSession();await reload()}catch(e){loadError.value=e.message}window.addEventListener('resize',draw);refreshTimer=setInterval(()=>{if(!editing.value&&!booking.value&&!actionBusy.value&&!document.hidden)reload().catch(()=>{})},30000)})
+  onBeforeUnmount(()=>{generation++;clearInterval(refreshTimer);clearUpload();chart?.dispose();window.removeEventListener('resize',draw)})
+  return {db,role,page,query,category,dateFilter,statusFilter,selected,editing,editType,booking,pickupId,codes,handoverNote,checks,chartEl,newCategory,uploadFile,uploadPreview,uploadError,saving,imageLoading,loading,loadError,actionBusy,summary,passwordForm,adminMenu,staffMenu,customerMenu,menu,go,img,used,rows,dayOrders,count,revenue,overdue,upcoming,orderRows,products,salesTotal,reload,clearUpload,selectImage,openEdit,saveEdit,remove,toggle,addCategory,startBooking,bookingVariants,bookingTotal,availableSlots,submitBooking,transition,codeInput,pasteCode,pickup,verify,handover,saveProfile,changePassword,exportCsv,today,availableVariants,startingPrice}
+}

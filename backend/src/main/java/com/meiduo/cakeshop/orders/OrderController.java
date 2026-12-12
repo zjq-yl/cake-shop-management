@@ -43,6 +43,9 @@ public class OrderController {
         return ApiResponse.success(orders.cancel(id, request.reason(), (AppUserPrincipal) authentication.getPrincipal(), true));
     }
 
+    @GetMapping("/admin/workspace/orders")
+    public ApiResponse<?> adminOrders() { return ApiResponse.success(orders.staffOrders(null, null)); }
+
     @GetMapping("/staff/orders")
     public ApiResponse<?> staffOrders(@RequestParam(required = false) LocalDate date,
                                       @RequestParam(required = false) String status) {

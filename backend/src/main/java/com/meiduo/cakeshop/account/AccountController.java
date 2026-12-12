@@ -79,10 +79,7 @@ public class AccountController {
         var user = (AppUserPrincipal) authentication.getPrincipal();
         jdbcTemplate.update("UPDATE app_user SET nickname = ?, pickup_name = ?, pickup_phone = ? WHERE id = ?",
                 request.nickname().trim(), blankToNull(request.pickupName()), blankToNull(request.pickupPhone()), user.id());
-        return ApiResponse.success(jdbcTemplate.queryForObject("""
-                SELECT id, phone, nickname, role, enabled FROM app_user WHERE id = ?
-                """, (rs, rowNum) -> new AccountView(rs.getLong("id"), rs.getString("phone"),
-                rs.getString("nickname"), rs.getString("role"), rs.getBoolean("enabled")), user.id()));
+        return ApiResponse.success(view(user));
     }
 
     @PostMapping("/auth/password")
@@ -117,7 +114,8 @@ public class AccountController {
     }
 
     private AccountView view(AppUserPrincipal user) {
-        return new AccountView(user.id(), user.phone(), user.nickname(), user.role(), user.enabled());
+        return jdbcTemplate.queryForObject("SELECT id,phone,nickname,role,enabled,pickup_name,pickup_phone FROM app_user WHERE id=?",
+                (rs,n)->new AccountView(rs.getLong("id"),rs.getString("phone"),rs.getString("nickname"),rs.getString("role"),rs.getBoolean("enabled"),rs.getString("pickup_name"),rs.getString("pickup_phone")),user.id());
     }
 
     private String blankToNull(String value) {
@@ -134,5 +132,5 @@ public class AccountController {
                                 @Pattern(regexp = "^$|^1\\d{10}$", message = "Enter an 11-digit mobile phone number") String pickupPhone) { }
     public record PasswordRequest(@NotBlank String currentPassword,
                                   @NotBlank @Size(min = 8, max = 72) String newPassword) { }
-    public record AccountView(long id, String phone, String nickname, String role, boolean enabled) { }
+    public record AccountView(long id, String phone, String nickname, String role, boolean enabled, String pickupName, String pickupPhone) { }
 }
