@@ -39,5 +39,11 @@ The first startup applies `src/main/resources/db/migration/V1__create_core_schem
 - `GET /api/me` — read the signed-in account
 - `PATCH /api/me` — update the profile and pickup contact
 - `POST /api/auth/password` — change the password and invalidate old sessions
+- `GET /api/categories`, `GET /api/cakes`, `GET /api/cakes/{id}` — public catalog
+- `/api/admin/categories` — administrator category management
+- `/api/admin/cakes` — administrator cake management, status and size/option prices
+- `POST /api/admin/cakes/{id}/images` — upload a JPG, PNG, or WebP product image (maximum 10 MB)
 
 Authentication uses the HTTP session cookie. The frontend should call the API through the Vite `/api` proxy and keep requests same-origin.
+
+Product images are written to `UPLOAD_DIRECTORY` (default `backend/uploads/`) and exposed under `/uploads/`. This directory is runtime data and is ignored by Git. A cake must have an image and at least one enabled, priced size before it can be published; individual sizes can be disabled when a cake is only sold in one size.

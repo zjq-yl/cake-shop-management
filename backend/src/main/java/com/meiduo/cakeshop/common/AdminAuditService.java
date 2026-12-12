@@ -1,0 +1,31 @@
+package com.meiduo.cakeshop.common;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.meiduo.cakeshop.security.AppUserPrincipal;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+
+@Service
+public class AdminAuditService {
+    private final JdbcTemplate jdbc;
+    private final ObjectMapper mapper;
+
+    public AdminAuditService(JdbcTemplate jdbc, ObjectMapper mapper) {
+        this.jdbc = jdbc;
+        this.mapper = mapper;
+    }
+
+    public void record(AppUserPrincipal actor, String module, String action, Long targetId, Object before, Object after) {
+        jdbc.update("""
+                INSERT INTO admin_log (actor_id, module, action, target_id, before_data, after_data, result)
+                VALUES (?, ?, ?, ?, CAST(? AS JSON), CAST(? AS JSON), 'SUCCESS')
+                """, actor.id(), module, action, targetId, json(before), json(after));
+    }
+
+    private String json(Object value) {
+        if (value == null) return null;
+        try { return mapper.writeValueAsString(value); }
+        catch (JsonProcessingException exception) { throw new IllegalStateException("Could not serialize audit record", exception); }
+    }
+}

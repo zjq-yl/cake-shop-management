@@ -8,6 +8,7 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Map;
 
@@ -33,5 +34,12 @@ public class ApiExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> conflict() {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(new ApiResponse<>("CONFLICT", "The requested account data already exists", null));
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ApiResponse<Void>> businessError(ResponseStatusException exception) {
+        var status = HttpStatus.valueOf(exception.getStatusCode().value());
+        String code = status.is4xxClientError() ? status.name() : "INTERNAL_ERROR";
+        return ResponseEntity.status(status).body(new ApiResponse<>(code, exception.getReason(), null));
     }
 }
