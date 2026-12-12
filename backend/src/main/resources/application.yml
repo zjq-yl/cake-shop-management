@@ -23,3 +23,8 @@ management:
   endpoint:
     health:
       show-details: never
+
+app:
+  bootstrap:
+    admin-phone: ${INITIAL_ADMIN_PHONE:}
+    admin-password: ${INITIAL_ADMIN_PASSWORD:}

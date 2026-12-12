@@ -1,0 +1,43 @@
+# Meiduo Cake Shop Backend
+
+Spring Boot 3 API for the existing Vue frontend. The API uses MySQL 8 and applies schema changes with Flyway when the application starts.
+
+## Local setup
+
+1. Create an empty database with UTF-8 support:
+
+   ```sql
+   CREATE DATABASE meiduo_cake_shop CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+   ```
+
+2. Configure the connection and first administrator in the shell before starting the app. Do not commit real credentials.
+
+   ```powershell
+   $env:DB_URL = 'jdbc:mysql://localhost:3306/meiduo_cake_shop?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai'
+   $env:DB_USERNAME = 'root'
+   $env:DB_PASSWORD = 'your-local-password'
+   $env:INITIAL_ADMIN_PHONE = '13800000001'
+   $env:INITIAL_ADMIN_PASSWORD = 'choose-a-password-at-least-12-characters'
+   ```
+
+3. Start the API from this directory:
+
+   ```powershell
+   ..\..\my.app\apache-maven-3.9.9\bin\mvn.cmd spring-boot:run
+   ```
+
+   Or use `mvn spring-boot:run` when Maven is on `PATH`.
+
+The first startup applies `src/main/resources/db/migration/V1__create_core_schema.sql`. It creates the 16 core business tables and initial cake categories. The admin account is created only when both `INITIAL_ADMIN_PHONE` and `INITIAL_ADMIN_PASSWORD` are set, and only if that phone is not already registered.
+
+## Current endpoints
+
+- `GET /api/health` — application status
+- `POST /api/auth/register` — create a customer account
+- `POST /api/auth/login` — start a server-side session
+- `POST /api/auth/logout` — end the current session
+- `GET /api/me` — read the signed-in account
+- `PATCH /api/me` — update the profile and pickup contact
+- `POST /api/auth/password` — change the password and invalidate old sessions
+
+Authentication uses the HTTP session cookie. The frontend should call the API through the Vite `/api` proxy and keep requests same-origin.
