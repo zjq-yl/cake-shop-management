@@ -24,7 +24,7 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/api/health", "/actuator/health", "/api/auth/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/cakes", "/api/cakes/**", "/api/categories", "/api/notices", "/api/slots").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/cakes", "/api/cakes/**", "/api/categories", "/api/notices", "/api/notices/**", "/api/slots").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/staff/**").hasAnyRole("STAFF", "ADMIN")
                         .requestMatchers("/api/**").authenticated()

@@ -17,10 +17,14 @@ public class AdminAuditService {
     }
 
     public void record(AppUserPrincipal actor, String module, String action, Long targetId, Object before, Object after) {
+        record(actor, module, action, targetId, before, after, null);
+    }
+
+    public void record(AppUserPrincipal actor, String module, String action, Long targetId, Object before, Object after, String reason) {
         jdbc.update("""
-                INSERT INTO admin_log (actor_id, module, action, target_id, before_data, after_data, result)
-                VALUES (?, ?, ?, ?, CAST(? AS JSON), CAST(? AS JSON), 'SUCCESS')
-                """, actor.id(), module, action, targetId, json(before), json(after));
+                INSERT INTO admin_log (actor_id, module, action, target_id, before_data, after_data, result, reason)
+                VALUES (?, ?, ?, ?, CAST(? AS JSON), CAST(? AS JSON), 'SUCCESS', ?)
+                """, actor.id(), module, action, targetId, json(before), json(after), reason);
     }
 
     private String json(Object value) {
