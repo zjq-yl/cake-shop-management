@@ -263,6 +263,6 @@ CREATE TABLE admin_log (
 
 INSERT INTO category (name, sort_no, enabled) VALUES
     ('水果蛋糕', 10, 1),
-    ('巧克力蛋糕', 20, 1),
+    ('巧克力', 20, 1),
     ('慕斯蛋糕', 30, 1),
     ('奶油蛋糕', 40, 1);
