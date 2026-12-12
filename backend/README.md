@@ -10,9 +10,17 @@ Spring Boot 3 API for the existing Vue frontend. The API uses MySQL 8 and applie
    CREATE DATABASE meiduo_cake_shop CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
    ```
 
-2. Generate a Base64-encoded 32-byte pickup-code key once and store it securely. Keep and reuse the same value on every restart. Generate it with `[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))`.
+2. Generate a Base64-encoded 32-byte pickup-code key once and store it securely. Keep and reuse the same value on every restart. In PowerShell, run:
 
-3. Configure the connection and first administrator in the shell before starting the app. Do not commit real credentials.
+   ```powershell
+   [byte[]]$pickupBytes = New-Object byte[] 32
+   $pickupRng = [Security.Cryptography.RandomNumberGenerator]::Create()
+   $pickupRng.GetBytes($pickupBytes)
+   $pickupRng.Dispose()
+   [Convert]::ToBase64String($pickupBytes)
+   ```
+
+3. Configure the connection and first administrator in the shell before starting the app, or place the same `KEY=value` entries in the ignored `backend/.env` file. Do not commit real credentials.
 
    ```powershell
    $env:DB_URL = 'jdbc:mysql://localhost:3306/meiduo_cake_shop?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai'
