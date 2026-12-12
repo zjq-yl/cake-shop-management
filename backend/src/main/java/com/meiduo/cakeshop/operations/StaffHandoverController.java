@@ -31,6 +31,9 @@ public class StaffHandoverController {
 
     public StaffHandoverController(JdbcTemplate jdbc, ObjectMapper mapper) { this.jdbc = jdbc; this.mapper = mapper; }
 
+    @GetMapping("/directory")
+    public ApiResponse<?> directory(){return ApiResponse.success(jdbc.queryForList("SELECT id,nickname FROM app_user WHERE role='STAFF' AND enabled=1 ORDER BY nickname,id"));}
+
     @GetMapping("/summary")
     public ApiResponse<?> summary(@RequestParam(required = false) LocalDate date) {
         LocalDate businessDate = date == null ? LocalDate.now() : date;
@@ -65,7 +68,7 @@ public class StaffHandoverController {
     @PostMapping("/handovers")
     @Transactional
     public ApiResponse<?> submit(@Valid @RequestBody HandoverRequest request, Authentication authentication) {
-        if (request.checks().size() != 3) throw new ResponseStatusException(BAD_REQUEST, "Complete all three handover checks before submitting");
+        if (!new java.util.HashSet<>(request.checks()).equals(java.util.Set.of("已核对待处理订单","已确认待取货及逾期订单","已整理制作区和交班事项"))) throw new ResponseStatusException(BAD_REQUEST, "请完成全部三项交班检查");
         long staffId = ((AppUserPrincipal) authentication.getPrincipal()).id();
         var counts = jdbc.queryForMap("""
                 SELECT COALESCE(SUM(status = 'PENDING_ACCEPT'), 0) AS pending,

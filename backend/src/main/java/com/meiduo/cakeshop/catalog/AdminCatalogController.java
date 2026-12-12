@@ -121,6 +121,7 @@ public class AdminCatalogController {
     @Transactional
     public ApiResponse<?> updateCake(@PathVariable long id, @Valid @RequestBody CakeRequest request,
                                     Authentication authentication) {
+        ensureCakeExists(id);
         var before = catalog.cake(id, true);
         requireCategory(request.categoryId());
         if (request.active()) requirePublishable(id);
@@ -135,6 +136,7 @@ public class AdminCatalogController {
     @Transactional
     public ApiResponse<?> updateCakeStatus(@PathVariable long id, @RequestBody StatusRequest request,
                                            Authentication authentication) {
+        ensureCakeExists(id);
         var before = catalog.cake(id, true);
         if (request.enabled()) requirePublishable(id);
         jdbc.update("UPDATE cake SET on_sale = ? WHERE id = ?", request.enabled(), id);
@@ -147,12 +149,14 @@ public class AdminCatalogController {
     @Transactional
     public ApiResponse<?> updateOptions(@PathVariable long id, @Valid @RequestBody OptionsRequest request,
                                         Authentication authentication) {
+        ensureCakeExists(id);
         var before = catalog.options(id);
         ensureCakeExists(id);
         Set<String> kinds = Set.of("SIZE", "FLAVOR", "EXTRA");
         if (request.options().stream().anyMatch(option -> !kinds.contains(option.kind().toUpperCase()))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Option kind must be SIZE, FLAVOR, or EXTRA");
         }
+        if(request.options().stream().anyMatch(o->o.kind().equalsIgnoreCase("SIZE")&&o.enabled()&&o.price().signum()<=0))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"启用尺寸的价格必须大于零");
         boolean hasEnabledSize = request.options().stream().anyMatch(option -> option.kind().equalsIgnoreCase("SIZE") && option.enabled() && option.price().compareTo(BigDecimal.ZERO) > 0);
         if (!hasEnabledSize) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "At least one enabled, priced size is required");
         Set<String> requested = request.options().stream().map(option -> option.kind().toUpperCase() + "\u0000" + option.name().trim()).collect(java.util.stream.Collectors.toSet());
@@ -230,7 +234,8 @@ public class AdminCatalogController {
     }
 
     private void ensureCakeExists(long id) {
-        Integer found = jdbc.queryForObject("SELECT COUNT(*) FROM cake WHERE id = ?", Integer.class, id);
+        var ids=jdbc.queryForList("SELECT id FROM cake WHERE id=? FOR UPDATE",Long.class,id);
+        Integer found=ids.size();
         if (found == null || found == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Cake not found");
     }
 

@@ -22,6 +22,30 @@ public class OrderController {
     private final OrderService orders;
     public OrderController(OrderService orders) { this.orders = orders; }
 
+    @PostMapping("/orders/quote")
+    public ApiResponse<?> quote(@Valid @RequestBody QuoteRequest request){return ApiResponse.success(orders.quote(request));}
+
+    @PostMapping("/orders/{id}/pay")
+    public ApiResponse<?> pay(@PathVariable long id,@Valid @RequestBody PaymentRequest request,Authentication auth){return ApiResponse.success(orders.pay(id,request,(AppUserPrincipal)auth.getPrincipal()));}
+
+    @PostMapping("/orders/{id}/review")
+    public ApiResponse<?> review(@PathVariable long id,@Valid @RequestBody ReviewRequest request,Authentication auth){return ApiResponse.success(orders.review(id,request,(AppUserPrincipal)auth.getPrincipal()));}
+
+    @GetMapping({"/orders/{id}/timeline","/staff/orders/{id}/timeline","/admin/workspace/orders/{id}/timeline"})
+    public ApiResponse<?> timeline(@PathVariable long id,Authentication auth){return ApiResponse.success(orders.timeline(id,(AppUserPrincipal)auth.getPrincipal()));}
+
+    @PostMapping("/staff/orders/{id}/reject")
+    public ApiResponse<?> reject(@PathVariable long id,@Valid @RequestBody CancelRequest request,Authentication auth){return ApiResponse.success(orders.cancel(id,request.reason(),(AppUserPrincipal)auth.getPrincipal(),false));}
+
+    @PostMapping("/staff/orders/{id}/transfer")
+    public ApiResponse<?> transfer(@PathVariable long id,@Valid @RequestBody TransferRequest request,Authentication auth){return ApiResponse.success(orders.transfer(id,request,(AppUserPrincipal)auth.getPrincipal()));}
+
+    @PostMapping("/staff/orders/{id}/notes")
+    public ApiResponse<?> notes(@PathVariable long id,@Valid @RequestBody CancelRequest request,Authentication auth){return ApiResponse.success(orders.addNote(id,request.reason(),(AppUserPrincipal)auth.getPrincipal()));}
+
+    @PostMapping("/staff/pickup/check")
+    public ApiResponse<?> checkPickup(@Valid @RequestBody PickupVerifyRequest request){return ApiResponse.success(orders.checkPickup(request.orderNo(),request.code()));}
+
     @PostMapping("/orders")
     public ApiResponse<?> create(@Valid @RequestBody CreateOrderRequest request, Authentication authentication) {
         return ApiResponse.success(orders.create(request, (AppUserPrincipal) authentication.getPrincipal()));

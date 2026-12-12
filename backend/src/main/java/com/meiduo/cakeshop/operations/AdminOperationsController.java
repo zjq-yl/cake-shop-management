@@ -142,6 +142,7 @@ public class AdminOperationsController {
                                            Authentication authentication) {
         var actor = principal(authentication);
         if (actor.id() == id) throw new ResponseStatusException(CONFLICT, "You cannot disable your own account");
+        jdbc.queryForObject("SELECT id FROM app_user WHERE id=? FOR UPDATE",Long.class,id);
         var before = account(id);
         if (before.role().equals("ADMIN")) throw new ResponseStatusException(CONFLICT, "Administrator accounts cannot be changed here");
         if (!request.enabled()) {
