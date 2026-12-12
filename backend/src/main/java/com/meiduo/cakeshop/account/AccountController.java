@@ -90,7 +90,7 @@ public class AccountController {
         var encodedPassword = jdbcTemplate.queryForObject("SELECT password_hash FROM app_user WHERE id = ?",
                 String.class, user.id());
         if (!passwordEncoder.matches(request.currentPassword(), encodedPassword)) {
-            throw new org.springframework.security.authentication.BadCredentialsException("Current password is incorrect");
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST,"当前密码不正确");
         }
         jdbcTemplate.update("UPDATE app_user SET password_hash = ?, session_version = session_version + 1 WHERE id = ?",
                 passwordEncoder.encode(request.newPassword()), user.id());

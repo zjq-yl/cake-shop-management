@@ -5,9 +5,16 @@ export class ApiError extends Error {
 export async function api(path, {method = 'GET', body, signal} = {}) {
   let response
   try {
+    const headers = body instanceof FormData ? {} : {'Content-Type': 'application/json'}
+    if (!['GET','HEAD','OPTIONS'].includes(method)) {
+      const tokenResponse = await fetch('/api/csrf', {credentials:'same-origin',signal})
+      if(!tokenResponse.ok) throw new Error('Could not load CSRF token')
+      const {data} = await tokenResponse.json()
+      headers[data.headerName] = data.token
+    }
     response = await fetch('/api' + path, {
       method, credentials: 'same-origin', signal,
-      headers: body instanceof FormData ? {} : {'Content-Type': 'application/json'},
+      headers,
       body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body)
     })
   } catch (error) {
@@ -17,7 +24,7 @@ export async function api(path, {method = 'GET', body, signal} = {}) {
   const result = await response.json().catch(() => ({}))
   if (!response.ok) {
     if (response.status === 401) window.dispatchEvent(new Event('session-expired'))
-    const message = response.status === 401 ? '请登录后继续操作' : response.status === 403 ? '当前账号没有此操作权限' : result.message || '操作失败，请刷新后重试'
+    const message = response.status === 401 ? '请登录后继续操作' : response.status === 403 ? '当前账号没有此操作权限' : (result.code==='VALIDATION_ERROR'?Object.values(result.data||{}).join('；'):result.message) || '操作失败，请刷新后重试'
     throw new ApiError(message, response.status, result.code, result.data)
   }
   return result.data

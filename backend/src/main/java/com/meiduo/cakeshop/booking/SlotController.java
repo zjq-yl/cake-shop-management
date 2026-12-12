@@ -58,4 +58,17 @@ public class SlotController {
     }
 
     public record BookingDayStatus(boolean enabled) { }
+
+    @GetMapping("/api/admin/booking-days/{date}")
+    public ApiResponse<?> day(@PathVariable LocalDate date){return ApiResponse.success(slots.bookingDay(date));}
+
+    @PostMapping("/api/admin/slots/copy")
+    @Transactional
+    public ApiResponse<?> copy(@Valid @RequestBody CopyRequest request,Authentication auth){
+        var result=slots.copy(request.source(),request.targets());
+        audit.record((AppUserPrincipal)auth.getPrincipal(),"slots","COPY",null,null,request);
+        return ApiResponse.success(result);
+    }
+    public record CopyRequest(@jakarta.validation.constraints.NotNull LocalDate source,
+                              @jakarta.validation.constraints.NotNull @jakarta.validation.constraints.Size(min=1,max=31) java.util.List<@jakarta.validation.constraints.NotNull LocalDate> targets){}
 }

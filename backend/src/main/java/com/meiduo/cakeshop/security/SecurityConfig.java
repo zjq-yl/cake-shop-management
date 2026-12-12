@@ -18,7 +18,9 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         return http
-                .csrf(AbstractHttpConfigurer::disable)
+                .csrf(csrf -> csrf
+                        .csrfTokenRepository(org.springframework.security.web.csrf.CookieCsrfTokenRepository.withHttpOnlyFalse())
+                        .csrfTokenRequestHandler(new org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler()))
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
@@ -32,7 +34,7 @@ public class SecurityConfig {
                             response.getWriter().write("{\"code\":\"FORBIDDEN\",\"message\":\"没有操作权限\",\"data\":null}");
                         }))
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers("/api/health", "/actuator/health", "/api/auth/login", "/api/auth/register", "/api/auth/logout").permitAll()
+                        .requestMatchers("/api/health", "/api/csrf", "/actuator/health", "/api/auth/login", "/api/auth/register", "/api/auth/logout").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/cakes", "/api/cakes/**", "/api/categories", "/api/notices", "/api/notices/**", "/api/slots").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/staff/**").hasRole("STAFF")
@@ -40,14 +42,18 @@ public class SecurityConfig {
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().permitAll())
                 .addFilterBefore(new SessionValidityFilter(userDetailsService), UsernamePasswordAuthenticationFilter.class)
+                .addFilterAfter(new AdminFailureAuditFilter(audit,mapper), UsernamePasswordAuthenticationFilter.class)
                 .securityContext(context -> context.securityContextRepository(securityContextRepository()))
                 .build();
     }
 
     private final AppUserDetailsService userDetailsService;
+    private final com.meiduo.cakeshop.common.AdminAuditService audit;
+    private final com.fasterxml.jackson.databind.ObjectMapper mapper;
 
-    public SecurityConfig(AppUserDetailsService userDetailsService) {
+    public SecurityConfig(AppUserDetailsService userDetailsService,com.meiduo.cakeshop.common.AdminAuditService audit,com.fasterxml.jackson.databind.ObjectMapper mapper) {
         this.userDetailsService = userDetailsService;
+        this.audit=audit;this.mapper=mapper;
     }
 
     @Bean

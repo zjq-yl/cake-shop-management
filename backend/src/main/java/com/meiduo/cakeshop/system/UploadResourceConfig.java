@@ -17,6 +17,6 @@ public class UploadResourceConfig implements WebMvcConfigurer {
 
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
-        registry.addResourceHandler("/uploads/**").addResourceLocations(uploadDirectory.toUri().toString());
+        registry.addResourceHandler("/uploads/**").addResourceLocations(uploadDirectory.toUri().toString().replaceAll("/?$", "/"));
     }
 }

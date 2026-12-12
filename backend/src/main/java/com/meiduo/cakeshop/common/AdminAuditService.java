@@ -32,4 +32,10 @@ public class AdminAuditService {
         try { return mapper.writeValueAsString(value); }
         catch (JsonProcessingException exception) { throw new IllegalStateException("Could not serialize audit record", exception); }
     }
+
+    @org.springframework.transaction.annotation.Transactional(propagation=org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
+    public void failure(AppUserPrincipal actor,String module,String action,Long target,String reason){
+        jdbc.update("INSERT INTO admin_log(actor_id,module,action,target_id,result,reason) VALUES(?,?,?,?,'FAILED',?)",
+                actor.id(),module,action,target,reason.substring(0,Math.min(200,reason.length())));
+    }
 }

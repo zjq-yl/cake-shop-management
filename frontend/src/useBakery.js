@@ -23,6 +23,7 @@ export function useBakery(){
   const staffMenu=[['workbench','工作台','home'],['pending','待接单','orders'],['board','制作看板','chef'],['ready','待取货','bag'],['pickup','取货核销','scan'],['history','历史订单','log'],['handover','交班清单','check']]
   const customerMenu=[['home','首页'],['shop','蛋糕选购'],['mine','我的订单'],['announcements','门店公告'],['profile','个人中心']]
   const menu=computed(()=>role.value==='管理员'?adminMenu:role.value==='店员'?staffMenu:customerMenu)
+  const bookingDay=ref(null),copyDraft=ref(null),logDetail=ref(null),listPage=ref(1),productPage=ref(1)
   const quote=ref(null),quoteError=ref(''),quoteLoading=ref(false),payment=ref(null),reviewDraft=ref(null),transferDraft=ref(null),staffDirectory=ref([]),timeline=ref(null),timelineError=ref('')
   let generation=0,chart,refreshTimer,quoteGeneration=0
   function go(key){if(['mine','profile'].includes(key)&&!requireLogin())return;page.value=key;query.value='';dateFilter.value='';statusFilter.value='全部'}
@@ -36,6 +37,9 @@ export function useBakery(){
   const upcoming=computed(()=>dayOrders.value.filter(o=>['待接单','制作中','待取货'].includes(o.status)).sort((a,b)=>a.time.localeCompare(b.time)))
   const orderRows=computed(()=>rows.value.filter(o=>page.value==='pending'?o.status==='待接单':page.value==='ready'?o.status==='待取货':page.value==='history'?['已交付','已取消'].includes(o.status):true))
   const products=computed(()=>db.value.products.filter(p=>(role.value==='管理员'||p.active)&&(category.value==='全部'||p.category===category.value)&&(p.name+' '+(p.tags||[]).join(' ')).includes(query.value)))
+  const pagedOrders=computed(()=>orderRows.value.slice((listPage.value-1)*20,listPage.value*20))
+  const pagedProducts=computed(()=>products.value.slice((productPage.value-1)*12,productPage.value*12))
+  watch([page,query,category,dateFilter,statusFilter],()=>{listPage.value=1;productPage.value=1})
   const salesTotal=computed(()=>rows.value.filter(o=>o.status==='已交付').reduce((n,o)=>n+o.price,0))
 
   async function reload(){
@@ -53,7 +57,7 @@ export function useBakery(){
         admin?api('/admin/reports/summary'):{},admin?api(`/admin/reports/sales?from=${from}&to=${today()}`):[]
       ])
       if(epoch!==generation)return
-      db.value={products:cakes.map(asProduct),categoryRows:categories,categories:categories.filter(c=>c.enabled).map(c=>c.name),orders:orders.map(asOrder),slots:slots.map(asSlot),
+      db.value={products:cakes.map(asProduct),categoryRows:categories,categories:categories.filter(c=>admin||c.enabled).map(c=>c.name),orders:orders.map(asOrder),slots:slots.map(asSlot),
         accounts:accounts.map(a=>({...a,name:a.nickname,active:a.enabled,role:roleNames[a.role]})),notices:notices.map(asNotice),
         logs:logs.map(l=>({...l,time:l.createdAt?.replace('T',' '),detail:`${l.module} / ${l.targetId||''} ${l.reason||''}`})),
         handover:handovers.map(h=>({...h,name:h.staff,time:h.createdAt?.replace('T',' ')})),customer:{name:user?.pickupName||user?.nickname||'',phone:user?.pickupPhone||user?.phone||''}}
@@ -66,7 +70,7 @@ export function useBakery(){
   function clearUpload(){if(uploadPreview.value)URL.revokeObjectURL(uploadPreview.value);uploadFile.value=null;uploadPreview.value='';uploadError.value=''}
   async function selectImage(event){const file=event.target.files?.[0];event.target.value='';if(!file)return;const draft=editing.value;clearUpload();if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10*1024*1024){uploadError.value='请选择不超过10 MB的 JPG、PNG 或 WebP 图片';return}imageLoading.value=true;const url=URL.createObjectURL(file);try{const photo=new Image();photo.src=url;await photo.decode();if(editing.value!==draft){URL.revokeObjectURL(url);return}uploadFile.value=file;uploadPreview.value=url}catch{URL.revokeObjectURL(url);uploadError.value='无法读取这张图片'}finally{imageLoading.value=false}}
   watch(editing,value=>{if(!value)clearUpload()})
-  function openEdit(type,item){clearUpload();editType.value=type;editing.value=item?JSON.parse(JSON.stringify(item)):type==='products'?{name:'',category:db.value.categories[0],price:168,image:'',description:'',active:true}:type==='slots'?{date:dateFilter.value||today(),time:'17:00 – 18:00',capacity:20,open:true}:type==='accounts'?{name:'',phone:'',role:'店员',active:true}:{title:'',body:'',published:false,pinned:false,startAt:today()+'T00:00',endAt:(Number(today().slice(0,4))+1)+today().slice(4)+'T23:59'};if(type==='products'){editing.value.variants=editableVariants(editing.value);editing.value.options||=[]}}
+  function openEdit(type,item){clearUpload();editType.value=type;editing.value=item?JSON.parse(JSON.stringify(item)):type==='products'?{name:'',category:db.value.categories[0],price:168,image:'',description:'',active:true}:type==='slots'?{date:dateFilter.value||today(),time:'17:00 – 18:00',capacity:20,open:true}:type==='accounts'?{name:'',phone:'',role:'店员',active:true}:{title:'',body:'',published:false,pinned:false,startAt:today()+'T00:00',endAt:(Number(today().slice(0,4))+1)+today().slice(4)+'T23:59'};if(type==='categories')editing.value=item?JSON.parse(JSON.stringify(item)):{name:'',enabled:true,sortNo:0};if(type==='products'){editing.value.variants=editableVariants(editing.value);editing.value.options||=[]}}
   const slotBody=x=>({date:x.date,startTime:x.time.split(/[–—-]/)[0]?.trim(),endTime:x.time.split(/[–—-]/)[1]?.trim(),capacity:x.capacity,enabled:x.open})
   const noticeBody=x=>({title:x.title,content:x.body,published:x.published,pinned:!!x.pinned,startAt:x.startAt,endAt:x.endAt})
   async function saveEdit(){
@@ -84,7 +88,8 @@ export function useBakery(){
         if(uploadFile.value){const data=new FormData();data.append('file',uploadFile.value);const uploaded=await api(`/admin/cakes/${x.id}/images`,{method:'POST',body:data});x.image=uploaded.url;clearUpload()}
         await api(`/admin/cakes/${x.id}/cover`,{method:'PUT',body:{url:x.image}})
         await api(`/admin/cakes/${x.id}/status`,{method:'PATCH',body:{enabled:x.active}})
-      }else if(t==='slots')await api('/admin/slots'+(x.id?'/'+x.id:''),{method:x.id?'PUT':'POST',body:slotBody(x)})
+      }else if(t==='categories')await api('/admin/categories'+(x.id?'/'+x.id:''),{method:x.id?'PUT':'POST',body:x})
+      else if(t==='slots')await api('/admin/slots'+(x.id?'/'+x.id:''),{method:x.id?'PUT':'POST',body:slotBody(x)})
       else if(t==='notices')await api('/admin/notices'+(x.id?'/'+x.id:''),{method:x.id?'PUT':'POST',body:noticeBody(x)})
       else if(t==='accounts'){
         const result=await api('/admin/accounts'+(x.id?'/'+x.id:''),{method:x.id?'PUT':'POST',body:{nickname:x.name,phone:x.phone,enabled:x.active}})
@@ -96,12 +101,16 @@ export function useBakery(){
   const remove=(type,item)=>perform(async()=>{await ElMessageBox.confirm('确定删除这条记录吗？','删除确认',{type:'warning'});await api(`/admin/${type==='products'?'cakes':type}/${item.id}`,{method:'DELETE'});ElMessage.success('已删除')})
   const toggle=(type,item,key)=>perform(async()=>{
     if(type==='products')await api(`/admin/cakes/${item.id}/status`,{method:'PATCH',body:{enabled:!item.active}})
+    else if(type==='categories')await api(`/admin/categories/${item.id}`,{method:'PUT',body:{...item,enabled:!item.enabled}})
     else if(type==='slots')await api(`/admin/slots/${item.id}`,{method:'PUT',body:slotBody({...item,open:!item.open})})
     else if(type==='accounts'){const {value}=await ElMessageBox.prompt('请输入启停原因','账号状态',{inputValidator:v=>!!v?.trim()||'请填写原因'});await api(`/admin/accounts/${item.id}/status`,{method:'PATCH',body:{enabled:!item.active,reason:value}})}
     else if(type==='notices')await api(`/admin/notices/${item.id}`,{method:'PUT',body:noticeBody({...item,published:!item.published})})
     ElMessage.success('状态已更新')
   })
   const addCategory=()=>perform(async()=>{const name=newCategory.value.trim();if(!name)throw new Error('请输入分类名称');await api('/admin/categories',{method:'POST',body:{name,sortNo:db.value.categories.length,enabled:true}});newCategory.value=''})
+  watch([page,dateFilter],async()=>{if(page.value!=='slots')return;try{bookingDay.value=await api(`/admin/booking-days/${dateFilter.value||today()}`)}catch(e){ElMessage.error(e.message)}})
+  const toggleDay=()=>perform(async()=>{const date=dateFilter.value||today();await ElMessageBox.confirm(`确认${bookingDay.value?.enabled?'关闭':'开放'} ${date} 的所有预约？已有订单会保留。`,'整日预约');bookingDay.value=await api(`/admin/booking-days/${date}/status`,{method:'PUT',body:{enabled:!bookingDay.value?.enabled}})})
+  const copySlots=()=>perform(async()=>{const draft=copyDraft.value;if(!draft.target)throw new Error('请选择目标日期');const targets=Array.from({length:draft.days},(_,i)=>{const d=new Date(draft.target+'T12:00');d.setDate(d.getDate()+i);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`});await api('/admin/slots/copy',{method:'POST',body:{source:draft.source,targets}});copyDraft.value=null;ElMessage.success('时段已复制')})
   async function startBooking(p){if(!requireLogin())return;if(currentUser.value.role!=='CUSTOMER'){ElMessage.warning('请使用顾客账号预约');return}const variants=availableVariants(p);if(!variants.length)return;booking.value={productId:p.id,name:p.name,image:p.image,size:variants[0].size,customer:db.value.customer.name,phone:db.value.customer.phone,date:today(),slotId:null,note:'',greeting:'',requestNo:crypto.randomUUID(),flavor:p.options?.find(v=>v.kind==='FLAVOR'&&v.enabled)?.id||null,extras:[]};await loadSlots()}
   const bookingVariants=computed(()=>db.value.products.find(p=>p.id===booking.value?.productId)?.variants.filter(v=>v.enabled)||[])
   const bookingOptions=computed(()=>db.value.products.find(p=>p.id===booking.value?.productId)?.options.filter(v=>v.enabled&&v.kind!=='SIZE')||[])
@@ -146,5 +155,5 @@ export function useBakery(){
   watch([page,salesDays],draw,{flush:'post'})
   onMounted(async()=>{try{await restoreSession();await reload()}catch(e){loadError.value=e.message}window.addEventListener('resize',draw);refreshTimer=setInterval(()=>{if(!editing.value&&!booking.value&&!actionBusy.value&&!document.hidden)reload().catch(()=>{})},30000)})
   onBeforeUnmount(()=>{generation++;clearInterval(refreshTimer);clearUpload();chart?.dispose();window.removeEventListener('resize',draw)})
-  return {quote,quoteError,quoteLoading,bookingOptions,payment,paymentLabels,openPayment,payOrder,reviewDraft,reviewOrder,transferDraft,staffDirectory,openTransfer,transferOrder,timeline,timelineError,openOrder,rejectOrder,noteOrder,db,role,page,query,category,dateFilter,statusFilter,selected,editing,editType,booking,pickupId,codes,handoverNote,checks,chartEl,newCategory,uploadFile,uploadPreview,uploadError,saving,imageLoading,loading,loadError,actionBusy,summary,passwordForm,adminMenu,staffMenu,customerMenu,menu,go,img,used,rows,dayOrders,count,revenue,overdue,upcoming,orderRows,products,salesTotal,reload,clearUpload,selectImage,openEdit,saveEdit,remove,toggle,addCategory,startBooking,bookingVariants,bookingTotal,availableSlots,submitBooking,transition,codeInput,pasteCode,pickup,verify,handover,saveProfile,changePassword,exportCsv,today,availableVariants,startingPrice}
+  return {bookingDay,copyDraft,toggleDay,copySlots,logDetail,listPage,productPage,pagedOrders,pagedProducts,quote,quoteError,quoteLoading,bookingOptions,payment,paymentLabels,openPayment,payOrder,reviewDraft,reviewOrder,transferDraft,staffDirectory,openTransfer,transferOrder,timeline,timelineError,openOrder,rejectOrder,noteOrder,db,role,page,query,category,dateFilter,statusFilter,selected,editing,editType,booking,pickupId,codes,handoverNote,checks,chartEl,newCategory,uploadFile,uploadPreview,uploadError,saving,imageLoading,loading,loadError,actionBusy,summary,passwordForm,adminMenu,staffMenu,customerMenu,menu,go,img,used,rows,dayOrders,count,revenue,overdue,upcoming,orderRows,products,salesTotal,reload,clearUpload,selectImage,openEdit,saveEdit,remove,toggle,addCategory,startBooking,bookingVariants,bookingTotal,availableSlots,submitBooking,transition,codeInput,pasteCode,pickup,verify,handover,saveProfile,changePassword,exportCsv,today,availableVariants,startingPrice}
 }

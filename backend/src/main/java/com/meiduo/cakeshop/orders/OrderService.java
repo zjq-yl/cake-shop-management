@@ -59,9 +59,13 @@ public class OrderService {
         var quote=quoteLocked(new QuoteRequest(request.cakeId(),request.sizeOptionId(),request.optionIds()));
         if(!quote.hash().equals(request.quoteHash()))throw new ResponseStatusException(CONFLICT,"商品规格或价格已变化，请重新确认报价");
 
+        var dayIds=jdbc.queryForList("SELECT day_id FROM pickup_slot WHERE id=?",Long.class,request.slotId());
+        if(dayIds.isEmpty())throw new ResponseStatusException(CONFLICT,"预约时段不存在");
+        jdbc.queryForObject("SELECT id FROM booking_day WHERE id=? FOR UPDATE",Long.class,dayIds.get(0));
         var slot = jdbc.query("SELECT s.id, s.day_id, d.biz_date, d.enabled AS day_enabled, s.start_time, s.end_time, s.enabled, s.capacity, s.used_count FROM pickup_slot s JOIN booking_day d ON d.id = s.day_id WHERE s.id = ? FOR UPDATE",
                 (rs, row) -> new SlotData(rs.getLong("id"), rs.getLong("day_id"), rs.getDate("biz_date").toLocalDate(), rs.getBoolean("day_enabled"), rs.getTime("start_time").toLocalTime(), rs.getTime("end_time").toLocalTime(), rs.getBoolean("enabled"), rs.getInt("capacity"), rs.getInt("used_count")), request.slotId())
                 .stream().findFirst().orElseThrow(() -> new ResponseStatusException(CONFLICT, "Booking slot is unavailable"));
+        if(slot.dayId()!=dayIds.get(0))throw new ResponseStatusException(CONFLICT,"时段已经变化，请刷新后重试");
         if (!slot.enabled() || !slot.dayEnabled() || slot.date().isBefore(LocalDate.now())
                 || (slot.date().equals(LocalDate.now()) && !slot.startTime().isAfter(LocalTime.now()))) {
             throw new ResponseStatusException(CONFLICT, "Booking slot is closed");

@@ -56,9 +56,11 @@ public class SlotService {
     @Transactional
     public SlotView update(long id, SlotRequest request) {
         validate(request);
+        lockDayForSlot(id);
         var current = find(id);
         if (!current.date().equals(request.date()) || !current.startTime().equals(request.startTime()) || !current.endTime().equals(request.endTime())) {
-            if (current.usedCount() > 0) throw new ResponseStatusException(CONFLICT, "A slot with reservations cannot change its date or times");
+            if (jdbc.queryForObject("SELECT COUNT(*) FROM cake_order WHERE slot_id=?",Integer.class,id)>0) throw new ResponseStatusException(CONFLICT, "已有历史订单的时段不能修改日期或时间，请新增时段");
+            if(request.date().isBefore(LocalDate.now()))throw new ResponseStatusException(BAD_REQUEST,"不能移至过去日期");
             jdbc.update("INSERT INTO booking_day (biz_date, enabled) VALUES (?, 1) ON DUPLICATE KEY UPDATE id = id", request.date());
             Long dayId = jdbc.queryForObject("SELECT id FROM booking_day WHERE biz_date = ? FOR UPDATE", Long.class, request.date());
             ensureNoOverlap(dayId, request.startTime(), request.endTime(), id);
@@ -84,6 +86,24 @@ public class SlotService {
         } catch (EmptyResultDataAccessException ignored) {
             return new DayView(date, true);
         }
+    }
+
+    @Transactional
+    public List<SlotView> copy(LocalDate source,List<LocalDate> targets){
+        if(targets.isEmpty()||targets.size()>31||targets.contains(source)||targets.stream().anyMatch(d->d.isBefore(LocalDate.now())))
+            throw new ResponseStatusException(BAD_REQUEST,"请选择1至31个有效目标日期，不能包含来源日期");
+        var template=list(source,true);
+        if(template.isEmpty())throw new ResponseStatusException(BAD_REQUEST,"来源日期没有可复制的时段");
+        var copied=new java.util.ArrayList<SlotView>();
+        for(var date:targets.stream().distinct().sorted().toList())for(var slot:template)
+            copied.add(create(new SlotRequest(date,slot.startTime(),slot.endTime(),slot.capacity(),slot.enabled())));
+        return copied;
+    }
+
+    private void lockDayForSlot(long id){
+        var days=jdbc.queryForList("SELECT day_id FROM pickup_slot WHERE id=?",Long.class,id);
+        if(days.isEmpty())throw new ResponseStatusException(NOT_FOUND,"预约时段不存在");
+        jdbc.queryForObject("SELECT id FROM booking_day WHERE id=? FOR UPDATE",Long.class,days.get(0));
     }
 
     private void ensureNoOverlap(long dayId, LocalTime start, LocalTime end, Long excludeId) {

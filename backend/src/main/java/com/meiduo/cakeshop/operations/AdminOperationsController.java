@@ -199,14 +199,14 @@ public class AdminOperationsController {
     public ApiResponse<?> summary(@RequestParam(required = false) LocalDate date) {
         LocalDate day = date == null ? LocalDate.now() : date;
         return ApiResponse.success(jdbc.queryForObject("""
-                SELECT COUNT(*) AS order_count,
+                SELECT (SELECT COUNT(*) FROM cake_order WHERE DATE(created_at)=DATE(?)) AS order_count,
                        COALESCE(SUM(status = 'PENDING_ACCEPT'), 0) AS pending_count,
                        COALESCE(SUM(status = 'IN_PROGRESS'), 0) AS making_count,
                        COALESCE(SUM(status = 'READY_FOR_PICKUP'), 0) AS ready_count,
                        COALESCE(SUM(status = 'COMPLETED'), 0) AS completed_count,
                        (SELECT COALESCE(SUM(amount), 0) FROM cake_order WHERE status = 'COMPLETED' AND completed_at >= ? AND completed_at < ?) AS sales_amount
                 FROM cake_order WHERE pickup_date = ?
-                """, (rs, row) -> new Summary(day, rs.getLong("order_count"), rs.getLong("pending_count"), rs.getLong("making_count"), rs.getLong("ready_count"), rs.getLong("completed_count"), rs.getBigDecimal("sales_amount")), day.atStartOfDay(), day.plusDays(1).atStartOfDay(), day));
+                """, (rs, row) -> new Summary(day, rs.getLong("order_count"), rs.getLong("pending_count"), rs.getLong("making_count"), rs.getLong("ready_count"), rs.getLong("completed_count"), rs.getBigDecimal("sales_amount")), day, day.atStartOfDay(), day.plusDays(1).atStartOfDay(), day));
     }
 
     @GetMapping("/admin/reports/sales")
