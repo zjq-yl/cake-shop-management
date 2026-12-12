@@ -1,0 +1,64 @@
+/* Customer cake cards and booking dialog. Keep every product photo uncropped. */
+.products-grid{gap:26px;align-items:stretch}
+.products-grid .reservation-card{display:flex;flex-direction:column;padding:10px;border-color:#efe2e5;border-radius:20px;background:#fff;box-shadow:0 4px 16px #65344305;transition:border-color .2s,box-shadow .2s,transform .2s}
+.products-grid .reservation-card:hover,.products-grid .reservation-card:focus-within{border-color:#dea4b3;box-shadow:0 12px 28px #6534430d;transform:translateY(-3px)}
+.products-grid .reservation-card .photo{border-radius:13px;overflow:hidden;outline-offset:3px}
+.reservation-card .photo img{object-fit:contain;aspect-ratio:1;background:#fff}
+.products-grid .reservation-card>.reservation-content{display:flex;flex:1;flex-direction:column;align-items:stretch;padding:18px 10px 8px}
+.cake-category{align-self:flex-start;color:#ae6b7a;font-size:10px;letter-spacing:1px;border:1px solid #efdee3;border-radius:5px;padding:4px 7px;margin-bottom:10px}
+.products-grid .reservation-card h3{margin:0;font-size:22px;line-height:1.5;letter-spacing:.5px}
+.cake-caption{font-size:11px;color:#a18d88;margin:7px 0 18px;line-height:1.7}
+.reservation-bottom{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid #f3e9eb;padding-top:15px}
+.cake-price>strong{display:block;font-size:29px;line-height:1.1;white-space:nowrap}
+.cake-price>strong>span{font-size:18px;margin-right:3px}
+.cake-price>small{display:block;font-size:10px;color:#a38c86;margin-top:7px;letter-spacing:.5px}
+.products-grid .cake-price strong small{font:11px 'Microsoft YaHei';color:#a38c86;margin-left:5px}
+.reserve-button{border-color:#e4bdc8;border-radius:25px;padding:10px 17px;color:#bb5f77;font-size:13px;white-space:nowrap;display:flex;align-items:center;gap:13px}
+.reserve-button span{font-size:18px;line-height:1}
+.reserve-button:hover{background:#cf7089;color:#fff;border-color:#cf7089}
+.booking-dialog{padding:26px;border-radius:22px;background:#fff}
+.booking-dialog .el-dialog__header{padding-bottom:20px}
+.booking-dialog .el-dialog__title{font:25px 'SimSun',serif;letter-spacing:2px;color:#61362c}
+.booking-product{display:grid;grid-template-columns:130px 1fr;align-items:center;gap:22px;padding:16px 0 23px;border-bottom:1px solid #f0e2e6}
+.booking-product>img{width:130px;height:145px;object-fit:contain;border-radius:12px;background:#fff}
+.booking-eyebrow{font-size:8px;letter-spacing:2px;color:#bd8f98}
+.booking-product h2{font-size:23px;line-height:1.5;margin:9px 0 8px;display:block}
+.booking-product p{display:flex;align-items:center;gap:7px;font-size:11px;color:#9a827b;margin:0 0 12px}
+.booking-product p svg{width:15px;height:15px;color:#bc8391}
+.booking-product p span{margin:0 3px}
+.booking-product strong{font:29px Georgia;color:#cb6983}
+.booking-product strong small{font:11px 'Microsoft YaHei';color:#a38c86}
+.booking-section{padding-top:23px}
+.booking-section>h3{display:flex;align-items:center;gap:11px;font:15px 'Microsoft YaHei';font-weight:500;letter-spacing:.5px;margin-bottom:16px}
+.booking-section h3>span{font:12px Georgia;color:#c0788b;border:1px solid #ecd5dc;border-radius:50%;width:27px;height:27px;display:grid;place-items:center}
+.booking-sizes{display:grid;grid-template-columns:1fr 1fr;gap:14px;width:100%}
+.booking-sizes .el-radio-button{min-width:0}
+.booking-sizes .el-radio-button__inner{width:100%;display:grid;grid-template-columns:1fr auto;text-align:left;padding:14px 17px;border:1px solid #e9dadd!important;border-radius:10px!important;box-shadow:none!important;background:#fff;color:#6c4e44;line-height:1.6;white-space:normal}
+.booking-sizes .el-radio-button__inner b{font-size:16px;grid-column:1;grid-row:1}
+.booking-sizes .el-radio-button__inner small{grid-column:1;grid-row:2;font-size:10px;color:#a38c86}
+.booking-sizes .el-radio-button__inner strong{grid-column:2;grid-row:1 / 3;align-self:center;font:23px Georgia;color:#c5748c}
+.booking-sizes .is-active .el-radio-button__inner{background:#fff!important;border-color:#d17991!important;color:#bd5b76!important;outline:1px solid #d17991;outline-offset:-2px}
+.booking-sizes .el-radio-button__original-radio:focus-visible+.el-radio-button__inner{outline:3px solid #e6aabc;outline-offset:2px}
+.booking-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.booking-dialog label{font-size:12px;color:#7b5b52;margin:0 0 8px}
+.booking-dialog .booking-section>label{margin-top:19px}
+.booking-dialog label small{color:#b0a09b;font-size:10px;margin-left:4px}
+.booking-dialog .el-input__wrapper,.booking-dialog .el-select__wrapper{min-height:41px;border-radius:8px;box-shadow:0 0 0 1px #eadde0 inset}
+.booking-dialog .el-select{width:100%}
+.booking-dialog input[type=date]{display:block;width:100%;height:41px;min-width:0;font-size:13px;border-color:#eadde0;border-radius:8px;box-sizing:border-box}
+.booking-dialog .el-textarea__inner{border-radius:8px;font-size:12px;padding:11px 13px;resize:vertical;box-shadow:0 0 0 1px #eadde0 inset}
+.booking-dialog .el-input__wrapper.is-focus,.booking-dialog .el-select__wrapper.is-focused,.booking-dialog .el-textarea__inner:focus{box-shadow:0 0 0 1px #d17991 inset}
+.booking-tip{display:flex;align-items:center;gap:7px;font-size:10px;color:#ac938b;margin:18px 0 0;line-height:1.6}
+.booking-tip svg{width:14px;height:14px}
+.booking-empty{font-size:12px;color:#be798a;margin-bottom:0}
+.booking-dialog .el-dialog__footer{border-top:1px solid #f0e2e6;padding:20px 0 0;margin-top:21px}
+.booking-footer{display:flex;align-items:center;justify-content:space-between;gap:15px}
+.booking-footer>div{display:flex;align-items:center;gap:12px}
+.booking-footer small{font-size:11px;color:#9c847c}
+.booking-footer strong{font:31px Georgia;color:#cc6c86}
+.booking-footer button{border-radius:26px;padding:13px 24px;font-size:14px;min-width:160px}
+.booking-footer button span{margin-left:23px}
+@media(max-width:1000px) and (min-width:761px){.products-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.products-grid{gap:13px}.products-grid .reservation-card{padding:6px;border-radius:15px}.products-grid .reservation-card>.reservation-content{padding:12px 5px 7px}.products-grid .reservation-card h3{font-size:16px;letter-spacing:0}.cake-category{font-size:9px;margin-bottom:7px;padding:3px 5px}.cake-caption{font-size:10px;margin:6px 0 12px}.reservation-bottom{padding-top:12px;gap:5px;flex-wrap:wrap}.cake-price>strong{font-size:25px}.cake-price>small{font-size:9px}.reserve-button{font-size:11px;padding:8px 11px;gap:5px}.reserve-button span{font-size:15px}.booking-dialog{padding:20px}.booking-product{grid-template-columns:95px 1fr;gap:15px;padding:10px 0 20px}.booking-product>img{width:95px;height:125px}.booking-product h2{font-size:20px}.booking-eyebrow{font-size:7px;letter-spacing:1px}.booking-product strong{font-size:26px}.booking-sizes{gap:10px}.booking-sizes .el-radio-button__inner{padding:12px 10px}.booking-sizes .el-radio-button__inner strong{font-size:20px}.booking-form-grid{gap:14px}.booking-footer>div{display:block}.booking-footer small{display:block;margin-bottom:4px}.booking-footer strong{font-size:28px}.booking-footer button{min-width:140px;padding:13px 18px}}
+@media(prefers-reduced-motion:reduce){.products-grid .reservation-card{transition:none}.products-grid .reservation-card:hover,.products-grid .reservation-card:focus-within{transform:none}}
+.booking-dialog .el-dialog__footer{display:block}.booking-dialog .booking-footer{width:100%}
