@@ -78,5 +78,21 @@ public class CatalogMaintenanceController {
         return ApiResponse.success(after);
     }
     public record CoverRequest(@NotBlank String url){}
+
+    @GetMapping("/cakes/{id}/images")
+    public ApiResponse<?> images(@PathVariable long id){catalog.cake(id,true);return ApiResponse.success(jdbc.queryForList("SELECT id,url,sort_no AS sortNo FROM cake_image WHERE cake_id=? ORDER BY sort_no,id",id));}
+
+    @PutMapping("/cakes/{id}/images/order")
+    @Transactional
+    public ApiResponse<?> reorder(@PathVariable long id,@Valid @RequestBody ImageOrder request,Authentication auth){
+        jdbc.queryForObject("SELECT id FROM cake WHERE id=? FOR UPDATE",Long.class,id);
+        var current=jdbc.queryForList("SELECT id FROM cake_image WHERE cake_id=? ORDER BY sort_no,id",Long.class,id);
+        if(current.size()!=request.ids().size()||!new java.util.HashSet<>(current).equals(new java.util.HashSet<>(request.ids())))throw new ResponseStatusException(CONFLICT,"图片列表已变化，请重新打开商品");
+        jdbc.update("UPDATE cake_image SET sort_no=sort_no+1000 WHERE cake_id=? ORDER BY sort_no DESC",id);
+        for(int i=0;i<request.ids().size();i++)jdbc.update("UPDATE cake_image SET sort_no=? WHERE id=?",i,request.ids().get(i));
+        audit.record((AppUserPrincipal)auth.getPrincipal(),"cake-images","SORT",id,current,request.ids());
+        return ApiResponse.success(catalog.cake(id,true));
+    }
+    public record ImageOrder(@jakarta.validation.constraints.NotNull @Size(max=10) java.util.List<@jakarta.validation.constraints.NotNull Long> ids){}
     public record AccountRequest(@NotBlank @Size(max=40) String nickname,@NotBlank @Pattern(regexp="^1\\d{10}$") String phone){}
 }

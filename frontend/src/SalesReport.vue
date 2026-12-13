@@ -1,7 +1,7 @@
 <script setup>
 import {ref,computed,onMounted,onBeforeUnmount,nextTick} from 'vue'
 import {ElMessage} from 'element-plus'
-import * as echarts from 'echarts'
+import * as echarts from './charts'
 import {api} from './api'
 const props=defineProps({orders:Array,categories:Array})
 const emit=defineEmits(['open-order'])

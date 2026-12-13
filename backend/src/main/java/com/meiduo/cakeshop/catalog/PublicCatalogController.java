@@ -30,4 +30,7 @@ public class PublicCatalogController {
 
     @GetMapping("/cakes/{id}")
     public ApiResponse<?> cake(@PathVariable long id) { return ApiResponse.success(catalog.cake(id, false)); }
+
+    @GetMapping("/cakes/{id}/reviews")
+    public ApiResponse<?> reviews(@PathVariable long id,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size){return ApiResponse.success(catalog.reviews(id,page,size));}
 }

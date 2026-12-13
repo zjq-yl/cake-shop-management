@@ -106,6 +106,18 @@ public class OrderService {
 
     public OrderView customerOrder(long id, AppUserPrincipal customer) { return findOwned(id, customer.id()); }
 
+    public java.util.Map<String,Object> page(Long customerId,LocalDate date,String status,int page,int size){
+        int safePage=Math.max(0,page),safeSize=Math.max(1,Math.min(100,size));
+        var where=new StringBuilder(" WHERE 1=1");var args=new java.util.ArrayList<Object>();
+        if(customerId!=null){where.append(" AND o.customer_id=?");args.add(customerId);}
+        if(date!=null){where.append(" AND o.pickup_date=?");args.add(date);}
+        if(status!=null&&!status.isBlank()){where.append(" AND o.status=?");args.add(status);}
+        long total=jdbc.queryForObject("SELECT COUNT(*) FROM cake_order o"+where,Long.class,args.toArray());
+        args.add(safeSize);args.add((long)safePage*safeSize);
+        var items=jdbc.query(ORDER_SELECT+where+" ORDER BY o.created_at DESC,o.id DESC LIMIT ? OFFSET ?",(rs,n)->mapOrder(rs,customerId,customerId!=null),args.toArray());
+        return java.util.Map.of("items",items,"total",total,"page",safePage,"size",safeSize);
+    }
+
     public List<OrderView> staffOrders(LocalDate date, String status) {
         StringBuilder sql = new StringBuilder(ORDER_SELECT).append(" WHERE 1=1 ");
         var args = new java.util.ArrayList<Object>();

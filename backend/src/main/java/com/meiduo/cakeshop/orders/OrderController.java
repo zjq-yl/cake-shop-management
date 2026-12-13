@@ -52,8 +52,8 @@ public class OrderController {
     }
 
     @GetMapping("/orders")
-    public ApiResponse<?> customerOrders(Authentication authentication) {
-        return ApiResponse.success(orders.customerOrders((AppUserPrincipal) authentication.getPrincipal()));
+    public ApiResponse<?> customerOrders(Authentication authentication,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size) {
+        return ApiResponse.success(orders.page(((AppUserPrincipal) authentication.getPrincipal()).id(),null,null,page,size));
     }
 
     @GetMapping("/orders/{id}")
@@ -68,12 +68,12 @@ public class OrderController {
     }
 
     @GetMapping("/admin/workspace/orders")
-    public ApiResponse<?> adminOrders() { return ApiResponse.success(orders.staffOrders(null, null)); }
+    public ApiResponse<?> adminOrders(@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size) { return ApiResponse.success(orders.page(null,null,null,page,size)); }
 
     @GetMapping("/staff/orders")
     public ApiResponse<?> staffOrders(@RequestParam(required = false) LocalDate date,
-                                      @RequestParam(required = false) String status) {
-        return ApiResponse.success(orders.staffOrders(date, status));
+                                      @RequestParam(required = false) String status,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size) {
+        return ApiResponse.success(orders.page(null,date,status,page,size));
     }
 
     @PostMapping("/staff/orders/{id}/accept")

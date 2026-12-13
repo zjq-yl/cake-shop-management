@@ -186,6 +186,7 @@ public class AdminCatalogController {
                                       Authentication authentication) throws java.io.IOException {
         ensureCakeExists(id);
         if (file.isEmpty() || file.getSize() > 10 * 1024 * 1024) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Image must be between 1 byte and 10 MB");
+        if(jdbc.queryForObject("SELECT COUNT(*) FROM cake_image WHERE cake_id=?",Integer.class,id)>=10)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"每个商品最多保存10张图片");
         String extension = switch (String.valueOf(file.getContentType())) {
             case "image/jpeg" -> ".jpg";
             case "image/png" -> ".png";
@@ -211,6 +212,7 @@ public class AdminCatalogController {
     @DeleteMapping("/cakes/{id}/images/{imageId}")
     @Transactional
     public ApiResponse<?> deleteImage(@PathVariable long id, @PathVariable long imageId, Authentication authentication) {
+        ensureCakeExists(id);
         var image = jdbc.query("SELECT id, url, sort_no FROM cake_image WHERE id = ? AND cake_id = ?", (rs, row) -> new ImageView(rs.getLong("id"), rs.getString("url"), rs.getInt("sort_no")), imageId, id)
                 .stream().findFirst().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Image not found"));
         Integer imageCount = jdbc.queryForObject("SELECT COUNT(*) FROM cake_image WHERE cake_id = ?", Integer.class, id);

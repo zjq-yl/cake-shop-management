@@ -63,6 +63,13 @@ public class CatalogService {
                         rs.getBigDecimal("price"), rs.getBoolean("enabled"), rs.getInt("sort_no")), cakeId);
     }
 
+    public Map<String,Object> reviews(long id,int page,int size){
+        cake(id,false);int safePage=Math.max(0,page),safeSize=Math.max(1,Math.min(100,size));
+        var stats=jdbc.queryForMap("SELECT COUNT(*) AS total,COALESCE(AVG(r.score),0) AS average FROM review r JOIN cake_order o ON o.id=r.order_id WHERE o.cake_id=?",id);
+        var items=jdbc.queryForList("SELECT r.id,r.score,r.content,r.created_at AS createdAt,u.nickname AS customer FROM review r JOIN cake_order o ON o.id=r.order_id JOIN app_user u ON u.id=o.customer_id WHERE o.cake_id=? ORDER BY r.created_at DESC,r.id DESC LIMIT ? OFFSET ?",id,safeSize,(long)safePage*safeSize);
+        return Map.of("items",items,"total",stats.get("total"),"average",stats.get("average"),"page",safePage,"size",safeSize);
+    }
+
     private List<CakeView> attachDetails(List<CakeRow> cakes) {
         if (cakes.isEmpty()) return List.of();
         var ids = cakes.stream().map(CakeRow::id).toList();
