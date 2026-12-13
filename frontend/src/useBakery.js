@@ -27,7 +27,7 @@ export function useBakery(){
   const quote=ref(null),quoteError=ref(''),quoteLoading=ref(false),payment=ref(null),reviewDraft=ref(null),transferDraft=ref(null),staffDirectory=ref([]),timeline=ref(null),timelineError=ref('')
   let generation=0,chart,refreshTimer,quoteGeneration=0
   function go(key){if(['mine','profile'].includes(key)&&!requireLogin())return;page.value=key;query.value='';dateFilter.value='';statusFilter.value='全部'}
-  const img=p=>p?.image||''
+  const img=p=>p?.image?.startsWith('/images/')&&import.meta.env.MODE==='demo'?import.meta.env.BASE_URL+p.image.slice(1):p?.image||''
   const used=s=>Number(s.usedCount||0)
   const rows=computed(()=>db.value.orders.filter(o=>(!dateFilter.value||o.date===dateFilter.value)&&(statusFilter.value==='全部'||o.status===statusFilter.value)&&(!query.value||(o.id+o.name+o.customer+o.phone).includes(query.value))))
   const dayOrders=computed(()=>db.value.orders.filter(o=>o.date===today()))

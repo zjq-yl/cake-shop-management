@@ -1,0 +1,308 @@
+[
+  {
+    "id": 1,
+    "name": "云间有你·小熊蛋糕",
+    "category": "奶油蛋糕",
+    "image": "/images/cloud-bear.png",
+    "description": "用细腻奶油与满满心意，珍藏每一个值得庆祝的时刻。",
+    "sizes": [
+      {
+        "name": "6 寸",
+        "price": 168.0
+      },
+      {
+        "name": "8 寸",
+        "price": 208.0
+      }
+    ]
+  },
+  {
+    "id": 2,
+    "name": "樱桃来信·奶霜蛋糕",
+    "category": "奶油蛋糕",
+    "image": "/images/cherry-blush.png",
+    "description": "用细腻奶油与满满心意，珍藏每一个值得庆祝的时刻。",
+    "sizes": [
+      {
+        "name": "6 寸",
+        "price": 158.0
+      },
+      {
+        "name": "8 寸",
+        "price": 198.0
+      }
+    ]
+  },
+  {
+    "id": 3,
+    "name": "草莓初雪·奶油蛋糕",
+    "category": "奶油蛋糕",
+    "image": "/images/strawberry-dream.png",
+    "description": "用细腻奶油与满满心意，珍藏每一个值得庆祝的时刻。",
+    "sizes": [
+      {
+        "name": "6 寸",
+        "price": 148.0
+      },
+      {
+        "name": "8 寸",
+        "price": 188.0
+      }
+    ]
+  },
+  {
+    "id": 4,
+    "name": "星河入梦·心形蛋糕",
+    "category": "慕斯蛋糕",
+    "image": "/images/starry-heart.png",
+    "description": "用细腻奶油与满满心意，珍藏每一个值得庆祝的时刻。",
+    "sizes": [
+      {
+        "name": "6 寸",
+        "price": 168.0
+      },
+      {
+        "name": "8 寸",
+        "price": 208.0
+      }
+    ]
+  },
+  {
+    "id": 5,
+    "name": "星愿可可",
+    "category": "巧克力",
+    "image": "/images/cocoa-wish.png",
+    "description": "用细腻奶油与满满心意，珍藏每一个值得庆祝的时刻。",
+    "sizes": [
+      {
+        "name": "6 寸",
+        "price": 158.0
+      },
+      {
+        "name": "8 寸",
+        "price": 198.0
+      }
+    ]
+  },
+  {
+    "id": 6,
+    "name": "榛果蓝莓巧克力",
+    "category": "巧克力",
+    "image": "/images/hazelnut-blueberry.png",
+    "description": "用细腻奶油与满满心意，珍藏每一个值得庆祝的时刻。",
+    "sizes": [
+      {
+        "name": "6 寸",
+        "price": 188.0
+      },
+      {
+        "name": "8 寸",
+        "price": 228.0
+      }
+    ]
+  },
+  {
+    "id": 7,
+    "name": "微笑可可云朵",
+    "category": "巧克力",
+    "image": "/images/cocoa-smile.png",
+    "description": "用细腻奶油与满满心意，珍藏每一个值得庆祝的时刻。",
+    "sizes": [
+      {
+        "name": "6 寸",
+        "price": 168.0
+      },
+      {
+        "name": "8 寸",
+        "price": 208.0
+      }
+    ]
+  },
+  {
+    "id": 8,
+    "name": "青柠晴光·慕斯蛋糕",
+    "category": "慕斯蛋糕",
+    "image": "/images/lime-sunshine.png",
+    "description": "用细腻奶油与满满心意，珍藏每一个值得庆祝的时刻。",
+    "sizes": [
+      {
+        "name": "6 寸",
+        "price": 168.0
+      },
+      {
+        "name": "8 寸",
+        "price": 208.0
+      }
+    ]
+  },
+  {
+    "id": 9,
+    "name": "莓果花语",
+    "category": "水果蛋糕",
+    "image": "/images/berry-blossom.jpg",
+    "description": "用细腻奶油与满满心意，珍藏每一个值得庆祝的时刻。",
+    "sizes": [
+      {
+        "name": "6 寸",
+        "price": 188.0
+      },
+      {
+        "name": "8 寸",
+        "price": 228.0
+      }
+    ]
+  },
+  {
+    "id": 10,
+    "name": "桂香橙意",
+    "category": "水果蛋糕",
+    "image": "/images/osmanthus-orange.jpg",
+    "description": "用细腻奶油与满满心意，珍藏每一个值得庆祝的时刻。",
+    "sizes": [
+      {
+        "name": "6 寸",
+        "price": 178.0
+      },
+      {
+        "name": "8 寸",
+        "price": 218.0
+      }
+    ]
+  },
+  {
+    "id": 11,
+    "name": "莓好书光",
+    "category": "水果蛋糕",
+    "image": "/images/berry-booklight.jpg",
+    "description": "用细腻奶油与满满心意，珍藏每一个值得庆祝的时刻。",
+    "sizes": [
+      {
+        "name": "6 寸",
+        "price": 188.0
+      },
+      {
+        "name": "8 寸",
+        "price": 228.0
+      }
+    ]
+  },
+  {
+    "id": 12,
+    "name": "晴光青提",
+    "category": "水果蛋糕",
+    "image": "/images/sunshine-grape.jpg",
+    "description": "用细腻奶油与满满心意，珍藏每一个值得庆祝的时刻。",
+    "sizes": [
+      {
+        "name": "6 寸",
+        "price": 198.0
+      },
+      {
+        "name": "8 寸",
+        "price": 238.0
+      }
+    ]
+  },
+  {
+    "id": 13,
+    "name": "粉樱花信",
+    "category": "奶油蛋糕",
+    "image": "/images/pink-blossom.png",
+    "description": "用细腻奶油与满满心意，珍藏每一个值得庆祝的时刻。",
+    "sizes": [
+      {
+        "name": "6 寸",
+        "price": 178.0
+      },
+      {
+        "name": "8 寸",
+        "price": 218.0
+      }
+    ]
+  },
+  {
+    "id": 14,
+    "name": "星愿小兔",
+    "category": "奶油蛋糕",
+    "image": "/images/starry-bunny.png",
+    "description": "用细腻奶油与满满心意，珍藏每一个值得庆祝的时刻。",
+    "sizes": [
+      {
+        "name": "6 寸",
+        "price": 188.0
+      },
+      {
+        "name": "8 寸",
+        "price": 228.0
+      }
+    ]
+  },
+  {
+    "id": 15,
+    "name": "芒芒柚见",
+    "category": "水果蛋糕",
+    "image": "/images/mango-pomelo.jpg",
+    "description": "用细腻奶油与满满心意，珍藏每一个值得庆祝的时刻。",
+    "sizes": [
+      {
+        "name": "6 寸",
+        "price": 188.0
+      },
+      {
+        "name": "8 寸",
+        "price": 228.0
+      }
+    ]
+  },
+  {
+    "id": 16,
+    "name": "缤纷花园",
+    "category": "水果蛋糕",
+    "image": "/images/fruit-garden.jpg",
+    "description": "用细腻奶油与满满心意，珍藏每一个值得庆祝的时刻。",
+    "sizes": [
+      {
+        "name": "6 寸",
+        "price": 198.0
+      },
+      {
+        "name": "8 寸",
+        "price": 238.0
+      }
+    ]
+  },
+  {
+    "id": 17,
+    "name": "莓果小熊",
+    "category": "水果蛋糕",
+    "image": "/images/berry-bears.jpg",
+    "description": "用细腻奶油与满满心意，珍藏每一个值得庆祝的时刻。",
+    "sizes": [
+      {
+        "name": "6 寸",
+        "price": 198.0
+      },
+      {
+        "name": "8 寸",
+        "price": 238.0
+      }
+    ]
+  },
+  {
+    "id": 18,
+    "name": "夏日西瓜",
+    "category": "水果蛋糕",
+    "image": "/images/summer-watermelon.jpg",
+    "description": "用细腻奶油与满满心意，珍藏每一个值得庆祝的时刻。",
+    "sizes": [
+      {
+        "name": "6 寸",
+        "price": 168.0
+      },
+      {
+        "name": "8 寸",
+        "price": 208.0
+      }
+    ]
+  }
+]

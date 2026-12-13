@@ -1,5 +1,20 @@
 # 蛋糕店预约与管理系统
 
+## 在线静态演示
+
+访问 [GitHub Pages 演示版](https://zjq-yl.github.io/campus-activity-springboot/)。页面顶部可以直接选择**顾客、店员或管理员**，体验现有前端的各工作区。演示商品沿用项目中的蛋糕图片，预约、订单及管理操作保存在当前浏览器，刷新后仍可查看；这份演示不会连接 MySQL，也不会处理真实门店订单。浏览器中清除站点数据即可重置演示内容。
+
+在本地构建演示版：
+
+```powershell
+cd frontend
+npm ci
+npm run build:demo
+npm run preview
+```
+
+推送到 `master` 后，`.github/workflows/pages-demo.yml` 会自动构建并部署。仓库的 **Settings → Pages → Build and deployment** 需要选择 **GitHub Actions**。正式网站仍使用下方的 Java 后端与 MySQL 部署方式。
+
 面向单门店、到店自提场景的 Java Web 应用，包含顾客、店员和管理员三个工作区。前端采用白色背景与莓粉色点缀，商品、预约、订单、账号、公告及操作记录通过后端接口持久化到 MySQL。
 
 <p align="center">

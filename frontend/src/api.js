@@ -1,8 +1,10 @@
+import {demoApi} from './demo-api'
 export class ApiError extends Error {
   constructor(message, status, code, data) { super(message); Object.assign(this, {status, code, data}) }
 }
 
 export async function api(path, {method = 'GET', body, signal} = {}) {
+  if(import.meta.env.MODE==='demo')return demoApi(path,{method,body,signal})
   let response
   try {
     const headers = body instanceof FormData ? {} : {'Content-Type': 'application/json'}
