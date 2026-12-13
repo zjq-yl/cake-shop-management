@@ -1,4 +1,4 @@
-# 莓朵 · 蛋糕店预约与管理系统
+# 蛋糕店预约与管理系统
 
 面向单门店、到店自提场景的 Java Web 应用，包含顾客、店员和管理员三个工作区。前端采用白色背景与莓粉色点缀，商品、预约、订单、账号、公告及操作记录通过后端接口持久化到 MySQL。
 
@@ -68,7 +68,7 @@ CREATE DATABASE IF NOT EXISTS meiduo_cake_shop
 首次配置时复制示例文件；已有 `backend/.env` 时保留原配置：
 
 ```powershell
-Copy-Item backend/.env.example backend/.env
+cp backend/.env.example backend/.env
 ```
 
 编辑 `backend/.env` 中的数据库连接、管理员初始账号和取货码密钥。真实密码不应写入源码或提交到 Git。
@@ -82,15 +82,6 @@ Copy-Item backend/.env.example backend/.env
 | `PICKUP_CODE_KEY` | 固定的 Base64 格式32字节密钥，用于加密取货码 |
 | `INITIAL_ADMIN_PHONE` / `INITIAL_ADMIN_PASSWORD` | 首次初始化管理员；已有账号不会被覆盖 |
 
-只在首次配置时生成取货码密钥，将结果保存到 `.env` 并备份：
-
-```powershell
-[byte[]]$pickupKeyBytes = New-Object byte[] 32
-$pickupKeyRng = [Security.Cryptography.RandomNumberGenerator]::Create()
-$pickupKeyRng.GetBytes($pickupKeyBytes)
-$pickupKeyRng.Dispose()
-[Convert]::ToBase64String($pickupKeyBytes)
-```
 
 首次启动会自动执行 `backend/src/main/resources/db/migration` 下的 Flyway 迁移，创建业务表并导入现有18款蛋糕。管理员登录后可维护今后的预约日期和时段。顾客通过网站注册；店员由管理员创建，初始密码在创建成功时显示一次。
 
@@ -125,7 +116,7 @@ npm.cmd run dev
 如果 Maven 未加入 PATH，可以指定路径：
 
 ```powershell
-./scripts/build.ps1 -MavenCommand 'D:\my.app\apache-maven-3.9.9\bin\mvn.cmd'
+./scripts/build.ps1 -MavenCommand 'D:\apache-maven-3.9.9\bin\mvn.cmd'
 ```
 
 构建脚本默认复用已安装的前端依赖。修改依赖或需要重新安装时，加上 `-InstallDependencies`；Windows 下重新安装前应先停止 Vite 开发服务，避免文件占用。
