@@ -1,69 +1,40 @@
-# Meiduo Cake Shop Backend
+# Meiduo Cake Shop API
 
-Spring Boot 3 API for the existing Vue frontend. The API uses MySQL 8 and applies schema changes with Flyway when the application starts.
+Java 17 / Spring Boot 3 / Spring Security / Spring JDBC / MySQL 8.
 
-## Local setup
+完整的环境配置、角色说明、数据库初始化、图片存储及一体化构建步骤见 [项目 README](../README.md)。
 
-1. Create an empty database with UTF-8 support:
+## 启动
 
-   ```sql
-   CREATE DATABASE meiduo_cake_shop CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
-   ```
+从本目录执行 `mvn spring-boot:run`，自动读取本地 `.env`。Flyway 在启动时应用版本化迁移。
 
-2. Generate a Base64-encoded 32-byte pickup-code key once and store it securely. Keep and reuse the same value on every restart. In PowerShell, run:
+`mvn package -Pweb` 会将已有的 `../frontend/dist` 打包进 JAR；执行前先构建前端。
 
-   ```powershell
-   [byte[]]$pickupBytes = New-Object byte[] 32
-   $pickupRng = [Security.Cryptography.RandomNumberGenerator]::Create()
-   $pickupRng.GetBytes($pickupBytes)
-   $pickupRng.Dispose()
-   [Convert]::ToBase64String($pickupBytes)
-   ```
+## 接口分组
 
-3. Configure the connection and first administrator in the shell before starting the app, or place the same `KEY=value` entries in the ignored `backend/.env` file. Do not commit real credentials.
+所有业务接口位于 `/api`，返回 `code`、`message`、`data`。分页结果包含 `items`、`total`、`page`、`size`，页码从0开始。
 
-   ```powershell
-   $env:DB_URL = 'jdbc:mysql://localhost:3306/meiduo_cake_shop?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai'
-   $env:DB_USERNAME = 'root'
-   $env:DB_PASSWORD = 'your-local-password'
-   $env:INITIAL_ADMIN_PHONE = '13800000001'
-   $env:INITIAL_ADMIN_PASSWORD = 'choose-a-password-at-least-12-characters'
-   $env:PICKUP_CODE_KEY = 'the-same-saved-base64-key-each-time'
-   ```
+| 分组 | 用途 |
+| --- | --- |
+| `/csrf` | 获取写操作需要的 CSRF Token 与请求头名称 |
+| `/auth/register`、`/auth/login`、`/auth/logout`、`/auth/password` | 注册、登录、退出、修改密码 |
+| `/me` | 当前账号与取货联系资料 |
+| `/categories`、`/cakes`、`/cakes/{id}`、`/cakes/{id}/reviews` | 公开商品目录、详情与评价 |
+| `/notices`、`/slots?date=YYYY-MM-DD` | 有效公告与预约余量 |
+| `/orders/quote`、`/orders` | 服务端报价、创建预约、顾客订单列表 |
+| `/orders/{id}/pay`、`/cancel`、`/review`、`/timeline` | 模拟支付、取消退款、评价、订单时间线 |
+| `/staff/orders` | 店员订单；子路径 `accept`、`reject`、`ready`、`transfer`、`notes`、`timeline` |
+| `/staff/pickup/check`、`/staff/pickup/confirm` | 校验取货码、确认交付 |
+| `/staff/directory`、`/staff/handovers` | 制作人转交名单与交班记录 |
+| `/admin/categories`、`/admin/cakes` | 商品与分类管理；商品子路径含 `options`、`images`、`images/order`、`cover`、`status` |
+| `/admin/slots`、`/admin/slots/copy`、`/admin/booking-days/{date}/status` | 容量、时段复制与整日开关 |
+| `/admin/accounts`、`/admin/notices` | 账号与公告管理 |
+| `/admin/orders`、`/admin/workspace/orders` | 只读订单查询 |
+| `/admin/reports/summary`、`/sales`、`/analytics` | 概览、销售趋势、综合报表 |
+| `/admin/logs` | 成功及失败管理操作的审计记录 |
 
-4. Start the API from this directory:
+鉴权使用 Session Cookie；写请求先获取 `/api/csrf`，再携带返回的请求头与 Token。浏览器通过同源地址或 Vite 代理访问 API。
 
-   ```powershell
-   D:\my.app\apache-maven-3.9.9\bin\mvn.cmd spring-boot:run
-   ```
+## 集成验证
 
-   Or use `mvn spring-boot:run` when Maven is on `PATH`.
-
-On first startup Flyway applies the numbered SQL migrations. They create the core business tables, add staff handover records, seed the 18 cakes and their current frontend image paths and 6/8-inch prices, then add three sample pickup slots for the current date. The admin account is created only when both `INITIAL_ADMIN_PHONE` and `INITIAL_ADMIN_PASSWORD` are set, and only if that phone is not already registered.
-
-## Current endpoints
-
-- `GET /api/health` — application status
-- `POST /api/auth/register` — create a customer account
-- `POST /api/auth/login` — start a server-side session
-- `POST /api/auth/logout` — end the current session
-- `GET /api/me` — read the signed-in account
-- `PATCH /api/me` — update the profile and pickup contact
-- `POST /api/auth/password` — change the password and invalidate old sessions
-- `GET /api/categories`, `GET /api/cakes`, `GET /api/cakes/{id}` — public catalog
-- `/api/admin/categories` — administrator category management
-- `/api/admin/cakes` — administrator cake management, status and size/option prices
-- `POST /api/admin/cakes/{id}/images` — upload a JPG, PNG, or WebP product image (maximum 10 MB)
-- `/api/admin/accounts`, `/api/admin/notices`, `/api/admin/orders`, `/api/admin/reports`, `/api/admin/logs` — administration pages
-- `/api/staff/summary`, `/api/staff/handovers` — staff dashboard and shift handovers
-
-Authentication uses the HTTP session cookie. The frontend should call the API through the Vite `/api` proxy and keep requests same-origin.
-
-Product images are written to `UPLOAD_DIRECTORY` (default `backend/uploads/`) and exposed under `/uploads/`. This directory is runtime data and is ignored by Git. A cake must have an image and at least one enabled, priced size before it can be published; individual sizes can be disabled when a cake is only sold in one size.
-
-`PICKUP_CODE_KEY` must be a private, stable Base64-encoded 32-byte key. Keep it outside Git and back it up securely; changing it prevents the server from decrypting pickup codes already issued to customers.
-
-- `GET /api/slots?date=YYYY-MM-DD` — public slot availability
-- `/api/admin/slots` — administrator slot and booking-day management
-- `POST /api/orders`, `GET /api/orders`, `GET /api/orders/{id}`, `POST /api/orders/{id}/cancel` — customer reservations
-- `GET /api/staff/orders`, `POST /api/staff/orders/{id}/accept`, `POST /api/staff/orders/{id}/ready`, `POST /api/staff/pickup/confirm` — staff production and pickup workflow
+在根目录完成前端构建与 `mvn -f backend/pom.xml package -Pweb` 后，执行 `python scripts/verify_workflows.py`。脚本读取本地配置，创建独立测试库，测试结束后清理测试数据库和 Java 进程。

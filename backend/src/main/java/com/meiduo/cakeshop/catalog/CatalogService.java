@@ -13,7 +13,7 @@ import static com.meiduo.cakeshop.catalog.CatalogModels.*;
 @Service
 public class CatalogService {
     private static final String CAKE_SELECT = """
-            SELECT c.id, c.category_id, cat.name AS category_name, c.name, c.description, c.tags, c.on_sale,
+            SELECT c.id, c.category_id, cat.name AS category_name, c.name, c.description, c.tags, c.on_sale, c.sort_no,
                    (SELECT ci.url FROM cake_image ci WHERE ci.cake_id = c.id ORDER BY ci.sort_no, ci.id LIMIT 1) AS cover_url,
                    (SELECT MIN(co.price) FROM cake_option co WHERE co.cake_id = c.id AND co.kind = 'SIZE' AND co.enabled = 1) AS starting_price
             FROM cake c JOIN category cat ON cat.id = c.category_id
@@ -43,7 +43,7 @@ public class CatalogService {
         var cakes = jdbc.query(CAKE_SELECT + where + " ORDER BY c.sort_no, c.id LIMIT ? OFFSET ?",
                 (rs, row) -> new CakeRow(rs.getLong("id"), rs.getLong("category_id"), rs.getString("category_name"),
                         rs.getString("name"), rs.getString("description"), rs.getString("tags"), rs.getBoolean("on_sale"),
-                        rs.getString("cover_url"), rs.getBigDecimal("starting_price")), pageArgs.toArray());
+                        rs.getString("cover_url"), rs.getBigDecimal("starting_price"),rs.getInt("sort_no")), pageArgs.toArray());
         return new Page<>(attachDetails(cakes), total == null ? 0 : total, page, size);
     }
 
@@ -52,7 +52,7 @@ public class CatalogService {
         var rows = jdbc.query(CAKE_SELECT + " WHERE c.id = ?" + visibility,
                 (rs, row) -> new CakeRow(rs.getLong("id"), rs.getLong("category_id"), rs.getString("category_name"),
                         rs.getString("name"), rs.getString("description"), rs.getString("tags"), rs.getBoolean("on_sale"),
-                        rs.getString("cover_url"), rs.getBigDecimal("starting_price")), id);
+                        rs.getString("cover_url"), rs.getBigDecimal("starting_price"),rs.getInt("sort_no")), id);
         if (rows.isEmpty()) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Cake not found");
         return attachDetails(rows).get(0);
     }
@@ -85,11 +85,11 @@ public class CatalogService {
             return new CakeView(cake.id(), cake.categoryId(), cake.category(), cake.name(),
                 cake.description(), cake.tags() == null || cake.tags().isBlank() ? List.of() : Arrays.stream(cake.tags().split(",")).map(String::trim).filter(tag -> !tag.isEmpty()).toList(),
                 cake.coverUrl(), cake.price(), cake.active(), cakeOptions.stream().filter(option -> option.kind().equals("SIZE")).toList(),
-                cakeOptions, images.getOrDefault(cake.id(), List.of()));
+                cakeOptions, images.getOrDefault(cake.id(), List.of()),cake.sortNo());
         })
                 .toList();
     }
 
     private record CakeRow(long id, long categoryId, String category, String name, String description,
-                           String tags, boolean active, String coverUrl, java.math.BigDecimal price) { }
+                           String tags, boolean active, String coverUrl, java.math.BigDecimal price,int sortNo) { }
 }

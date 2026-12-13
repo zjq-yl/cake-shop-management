@@ -99,11 +99,6 @@ public class OrderService {
         return findOwned(orderId, customer.id());
     }
 
-    public List<OrderView> customerOrders(AppUserPrincipal customer) {
-        return jdbc.query(ORDER_SELECT + " WHERE o.customer_id = ? ORDER BY o.created_at DESC, o.id DESC",
-                (rs, row) -> mapOrder(rs, customer.id(), true), customer.id());
-    }
-
     public OrderView customerOrder(long id, AppUserPrincipal customer) { return findOwned(id, customer.id()); }
 
     public java.util.Map<String,Object> page(Long customerId,LocalDate date,String status,int page,int size){
@@ -116,15 +111,6 @@ public class OrderService {
         args.add(safeSize);args.add((long)safePage*safeSize);
         var items=jdbc.query(ORDER_SELECT+where+" ORDER BY o.created_at DESC,o.id DESC LIMIT ? OFFSET ?",(rs,n)->mapOrder(rs,customerId,customerId!=null),args.toArray());
         return java.util.Map.of("items",items,"total",total,"page",safePage,"size",safeSize);
-    }
-
-    public List<OrderView> staffOrders(LocalDate date, String status) {
-        StringBuilder sql = new StringBuilder(ORDER_SELECT).append(" WHERE 1=1 ");
-        var args = new java.util.ArrayList<Object>();
-        if (date != null) { sql.append(" AND o.pickup_date = ? "); args.add(date); }
-        if (status != null && !status.isBlank()) { sql.append(" AND o.status = ? "); args.add(status); }
-        sql.append(" ORDER BY o.pickup_date, o.start_time, o.created_at");
-        return jdbc.query(sql.toString(), (rs, row) -> mapOrder(rs, null, false), args.toArray());
     }
 
     @Transactional

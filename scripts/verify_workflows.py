@@ -51,6 +51,9 @@ checks = 0
 
 def call(client, method, path, body=None, expected=200, **kwargs):
     global checks
+    if method not in {"GET", "HEAD", "OPTIONS"}:
+        csrf = client.get(base + "/csrf", timeout=10).json()["data"]
+        client.headers[csrf["headerName"]] = csrf["token"]
     response = client.request(method, base + path, json=body, timeout=20, **kwargs)
     assert response.status_code == expected, f"{method} {path}: {response.status_code}, expected {expected}: {response.text[:500]}"
     checks += 1
@@ -178,7 +181,116 @@ try:
     call(staff, "POST", "/staff/handovers", {"note": "All checked", "checks": ["已核对待处理订单", "已确认待取货及逾期订单", "已整理制作区和交班事项"]})
     call(admin, "PATCH", f"/admin/accounts/{staff_id}/status", {"enabled": False, "reason": "Shift finished"})
     call(staff, "GET", "/staff/orders", expected=401)
-    print(f"PASS: {checks} HTTP assertions; lifecycle, permissions, snapshots, refunds and last-slot concurrency verified.")
+    # Administrative screens: schedules, persisted images, announcements, audit and reports.
+    next_day = (date.today() + timedelta(days=2)).isoformat()
+    copied = call(admin, "POST", "/admin/slots/copy", {"source": tomorrow, "targets": [next_day]})
+    assert len(copied) == 2
+    call(admin, "POST", "/admin/slots/copy", {"source": tomorrow, "targets": [next_day]}, expected=409)
+    call(admin, "PUT", f"/admin/booking-days/{tomorrow}/status", {"enabled": False})
+    call(customer, "POST", "/orders", draft(), expected=409)
+    call(admin, "PUT", f"/admin/booking-days/{tomorrow}/status", {"enabled": True})
+    call(admin, "PUT", f"/admin/slots/{slot['id']}", {"date": tomorrow, "startTime": "13:00", "endTime": "14:00", "capacity": 20, "enabled": True}, expected=409)
+    new_category = call(admin, "POST", "/admin/categories", {"name": "Verification category", "enabled": True, "sortNo": 99})
+    product = call(admin, "POST", "/admin/cakes", {"name": "Verification cake", "categoryId": new_category["id"], "active": False, "sortNo": 99})
+    pid = product["id"]
+    options = [{"kind": "SIZE", "name": "8 寸", "price": 200, "enabled": True, "sortNo": 0},
+               {"kind": "SIZE", "name": "6 寸", "price": 100, "enabled": False, "sortNo": 1},
+               {"kind": "FLAVOR", "name": "Vanilla", "price": 0, "enabled": True, "sortNo": 2},
+               {"kind": "EXTRA", "name": "Fruit", "price": 12, "enabled": True, "sortNo": 3}]
+    saved_options = call(admin, "PUT", f"/admin/cakes/{pid}/options", {"options": options})
+    image_bytes = (ROOT / "frontend/public/images/mango-pomelo.jpg").read_bytes()
+    uploaded = call(admin, "POST", f"/admin/cakes/{pid}/images", files={"file": ("cake.jpg", image_bytes, "image/jpeg")})
+    response = guest.get(base.removesuffix("/api") + uploaded["url"], timeout=10)
+    assert response.status_code == 200 and response.content == image_bytes, "Uploaded file cannot be served"
+    call(admin, "POST", f"/admin/cakes/{pid}/images", files={"file": ("fake.jpg", b"not-an-image", "image/jpeg")}, expected=400)
+    call(admin, "PUT", f"/admin/cakes/{pid}/cover", {"url": uploaded["url"]})
+    call(admin, "PATCH", f"/admin/cakes/{pid}/status", {"enabled": True})
+    new_cake = call(guest, "GET", f"/cakes/{pid}")
+    assert new_cake["sortNo"] == 99
+    active_size = next(o["id"] for o in saved_options if o["kind"] == "SIZE" and o["enabled"])
+    flavor = next(o["id"] for o in saved_options if o["kind"] == "FLAVOR")
+    extra = next(o["id"] for o in saved_options if o["kind"] == "EXTRA")
+    disabled_size = next(o["id"] for o in saved_options if o["kind"] == "SIZE" and not o["enabled"])
+    q = call(customer, "POST", "/orders/quote", {"cakeId": pid, "sizeOptionId": active_size, "optionIds": [flavor, extra]})
+    assert q["amount"] == 212
+    call(customer, "POST", "/orders/quote", {"cakeId": pid, "sizeOptionId": disabled_size, "optionIds": [flavor]}, expected=409)
+    call(customer, "POST", "/orders/quote", {"cakeId": pid, "sizeOptionId": active_size, "optionIds": []}, expected=400)
+    call(customer, "POST", "/orders/quote", {"cakeId": pid, "sizeOptionId": active_size, "optionIds": [flavor, extra, extra]}, expected=400)
+    notice = {"title": "Today notice", "content": "Plain text <script>safe</script>", "published": True, "pinned": True,
+              "startAt": date.today().isoformat()+"T00:00:00", "endAt": tomorrow+"T23:00:00"}
+    published = call(admin, "POST", "/admin/notices", notice)
+    assert any(n["id"] == published["id"] for n in call(guest, "GET", "/notices"))
+    call(admin, "PUT", f"/admin/notices/{published['id']}", dict(notice, startAt=tomorrow+"T00:00:00"))
+    assert all(n["id"] != published["id"] for n in call(guest, "GET", "/notices"))
+    today = date.today().isoformat()
+    report = call(admin, "GET", f"/admin/reports/analytics?from={today}&to={next_day}")
+    assert len(report["days"]) == 3 and report["completedOrders"] == 1
+    assert report["salesAmount"] == order["price"] and report["refundAmount"] == order["price"]
+    assert report["days"][-1]["salesAmount"] == 0
+    assert call(admin, "GET", "/admin/reports/summary")["orderCount"] == sql("SELECT COUNT(*) FROM cake_order WHERE DATE(created_at)=CURRENT_DATE")[0][0]
+    logs = call(admin, "GET", "/admin/logs?size=100")["items"]
+    assert any(l["result"] == "FAILED" and l["reason"] for l in logs)
+    assert all("password" not in ((l["beforeData"] or "")+(l["afterData"] or "")).lower() for l in logs)
+    assert guest.get(base.removesuffix("/api")+"/", timeout=10).status_code == 200, "Packaged website is missing"
+    # CSRF protection must reject mutations even when an authenticated cookie is supplied.
+    saved_header = admin.headers.pop("X-XSRF-TOKEN", None)
+    assert admin.post(base+"/admin/categories", json={"name": "Forbidden", "enabled": True}, timeout=10).status_code == 403
+    if saved_header:
+        admin.headers["X-XSRF-TOKEN"] = saved_header
+    # Multi-image ordering and public reviews.
+    second_image = call(admin, "POST", f"/admin/cakes/{pid}/images", files={"file": ("second.jpg", image_bytes, "image/jpeg")})
+    gallery = call(admin, "GET", f"/admin/cakes/{pid}/images")
+    call(admin, "PUT", f"/admin/cakes/{pid}/images/order", {"ids": [image["id"] for image in reversed(gallery)]})
+    assert call(guest, "GET", f"/cakes/{pid}")["image"] == second_image["url"]
+    call(admin, "DELETE", f"/admin/cakes/{pid}/images/{second_image['id']}")
+    assert call(guest, "GET", f"/cakes/{cake_id}/reviews")["total"] == 1
+    listing = call(customer, "GET", "/orders?page=0&size=1")
+    assert len(listing["items"]) == 1 and listing["total"] > 1
+    # Concurrent identical requests must create exactly one order.
+    same = draft()
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        duplicates = list(executor.map(lambda _: customer.post(base+"/orders", json=same, timeout=20), range(2)))
+    assert all(r.status_code == 200 for r in duplicates), [(r.status_code,r.text[:200]) for r in duplicates]
+    assert len({r.json()["data"]["id"] for r in duplicates}) == 1
+    # Background expiry must work without the customer opening or paying the order.
+    expiring = call(customer, "POST", "/orders", draft())
+    sql("UPDATE cake_order SET expires_at=DATE_SUB(NOW(),INTERVAL 1 MINUTE) WHERE id=%s", (expiring["id"],))
+    for _ in range(40):
+        if sql("SELECT status FROM cake_order WHERE id=%s", (expiring["id"],))[0][0] == "CANCELLED":
+            break
+        time.sleep(1)
+    else:
+        raise AssertionError("Scheduled expiry failed to release the order")
+    # Restart the Java server: business data and uploaded images must survive.
+    process.terminate()
+    process.wait(timeout=15)
+    process = subprocess.Popen(["java", "-jar", str(artifact)], cwd=ROOT / "backend", env=env, stdout=log,
+                               stderr=subprocess.STDOUT, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    for _ in range(90):
+        try:
+            if requests.get(base+"/health", timeout=1).status_code == 200:
+                break
+        except requests.RequestException:
+            pass
+        time.sleep(1)
+    customer = client("13900000002")
+    assert call(customer, "GET", f"/orders/{order_id}")["status"] == "COMPLETED"
+    assert guest.get(base.removesuffix("/api")+uploaded["url"], timeout=10).content == image_bytes
+    if os.environ.get("VERIFY_BROWSER") == "1":
+        session_path = ROOT / "backend/target/browser-session.json"
+        session_path.write_text(json.dumps({"url": base.removesuffix("/api"), "password": password,
+                                           "adminPhone": "13900000001", "customerPhone": "13900000002",
+                                           "staffPhone": phone, "staffPassword": created["temporaryPassword"]}), encoding="utf-8")
+        marker = ROOT / "backend/target/browser-done"
+        if marker.exists():
+            marker.unlink()
+        print("READY: isolated website available for browser verification", flush=True)
+        for _ in range(1800):
+            if marker.exists():
+                break
+            time.sleep(1)
+        session_path.unlink(missing_ok=True)
+    print(f"PASS: {checks} HTTP assertions; lifecycle, permissions, snapshots, refunds, concurrency, admin operations and restart persistence verified.")
 finally:
     process.terminate()
     try:
